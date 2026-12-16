@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import Md, { cleanSvg } from '../components/Md.jsx';
-import { speak, stopSpeaking } from '../speech.js';
+import { speak, stopSpeaking, prefetch } from '../speech.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-// Plays scenes one after another: bullets appear while the narration is read out.
+// Plays scenes one after another; bullets appear in step with the narration.
 export default function Video({ data, progress, save }) {
   const scenes = data.scenes;
   const svgs = useMemo(() => scenes.map(s => cleanSvg(s.svg)), [scenes]);
@@ -25,10 +25,11 @@ export default function Video({ data, progress, save }) {
       save({ scene: i, fraction: i / scenes.length });
       const s = scenes[i];
       const n = (s.bullets || []).length;
-      const talk = speak(s.narration || s.title);
-      for (let b = 1; b <= n; b++) { await sleep(b === 1 ? 600 : 1800); if (session.current !== my) return; setShown(b); }
-      await talk;
+      if (scenes[i + 1]) prefetch(scenes[i + 1].narration || scenes[i + 1].title);
+      // Each bullet appears when the narration reaches its share of the scene.
+      await speak(s.narration || s.title, { onProgress: f => session.current === my && setShown(Math.min(n, Math.floor(f * n) + 1)) });
       if (session.current !== my) return;
+      setShown(n);
       await sleep(500);
     }
     if (session.current === my) { setPlaying(false); setShown(99); save({ scene: 0, fraction: 1, completed: true }); }

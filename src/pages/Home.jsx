@@ -7,8 +7,12 @@ import StepRow from '../components/StepRow.jsx';
 import AddSource from '../components/AddSource.jsx';
 import { SourceList, itemProgress } from '../components/Lists.jsx';
 import { TOOL_INFO } from '../api.js';
+import Loading from '../components/Loading.jsx';
 
+let calendarShown = false; // the tear-off animation plays once per visit, not on every return to Home
 function Calendar({ exam, today }) {
+  const [animate] = useState(() => !calendarShown);
+  calendarShown = true;
   if (!exam) {
     return (
       <Link to="/exams?new=1" className="calendar blank">
@@ -21,7 +25,7 @@ function Calendar({ exam, today }) {
   const n = daysUntil(exam.test_date, today);
   const pct = exam.total ? Math.round((exam.done / exam.total) * 100) : 0;
   return (
-    <Link to={`/exams/${exam.id}`} className="calendar" aria-label={`${n} days to ${exam.title}`}>
+    <Link to={`/exams/${exam.id}`} className={`calendar ${animate ? 'tear' : ''}`} aria-label={`${n} days to ${exam.title}`}>
       <div className="holes"><i /><i /></div>
       <div className="bar">{fmtDay(exam.test_date, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
       <div className="num">{n}</div>
@@ -37,7 +41,7 @@ export default function Home() {
   const nav = useNavigate();
   const [adding, setAdding] = useState(false);
   const { data, reload } = useLoad('/home', { poll: d => d.sources.some(s => s.status === 'processing') || d.exam?.status === 'pending' });
-  if (!data) return <div className="waiting"><span className="spinner" /> Loading…</div>;
+  if (!data) return <Loading />;
   const left = data.todaySteps.filter(s => !s.done_at).length;
   const hour = new Date().getHours();
   const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';

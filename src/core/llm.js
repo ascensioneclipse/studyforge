@@ -4,7 +4,7 @@ import { getSetting, get, put } from './db.js';
 
 export const AI_DEFAULTS = {
   llm_base_url: 'http://localhost:11434/v1', llm_api_key: '', llm_model: 'llama3.1', vision_model: '',
-  audio_base_url: '', audio_api_key: '', tts_model: '', tts_voice_a: 'alloy', tts_voice_b: 'nova', stt_model: '',
+  audio_base_url: '', audio_api_key: '', tts_model: '', tts_voice_a: 'alloy', tts_voice_b: 'nova', stt_model: '', read_chars: '',
 };
 let cache = null;
 export async function aiSettings() {
@@ -17,7 +17,7 @@ export async function aiConfig() {
   return {
     baseUrl: (s.llm_base_url || AI_DEFAULTS.llm_base_url).replace(/\/+$/, ''), apiKey: s.llm_api_key, model: s.llm_model || AI_DEFAULTS.llm_model,
     visionModel: s.vision_model, audioBaseUrl: (s.audio_base_url || '').replace(/\/+$/, ''), audioApiKey: s.audio_api_key,
-    ttsModel: s.tts_model, ttsVoiceA: s.tts_voice_a || 'alloy', ttsVoiceB: s.tts_voice_b || 'nova', sttModel: s.stt_model,
+    ttsModel: s.tts_model, readChars: Number(s.read_chars) || (isLocal(s.llm_base_url || AI_DEFAULTS.llm_base_url) ? 12000 : 40000), ttsVoiceA: s.tts_voice_a || 'alloy', ttsVoiceB: s.tts_voice_b || 'nova', sttModel: s.stt_model,
   };
 }
 export const isLocal = url => /\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|192\.168\.|10\.)/.test(url);
@@ -59,28 +59,86 @@ export async function chat(messages, { model, temperature = 0.4, json = false, m
   return data.choices?.[0]?.message?.content ?? '';
 }
 
-export function parseJSON(text) {
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i)?.[1];
-  for (const candidate of [text, fenced].filter(Boolean)) {
-    try { return JSON.parse(candidate); } catch {}
-    const start = candidate.indexOf('{');
-    const end = candidate.lastIndexOf('}');
-    if (start >= 0 && end > start) { try { return JSON.parse(candidate.slice(start, end + 1)); } catch {} }
+// LaTeX commands that start with a letter JSON treats as an escape (\f, \b, \n, \r, \t):
+// a model writing "\frac" in JSON means the LaTeX command, not a form feed followed by "rac".
+const LATEX_WORDS = /^(frac|dfrac|tfrac|beta|bar|binom|boxed|bf|big|bigl|bigr|bigg|times|theta|text|textbf|textit|tan|tanh|tau|to|top|triangle|tilde|therefore|nabla|neq|ne|nu|not|neg|newline|rho|right|rightarrow|Rightarrow|rangle|rm|rceil|rfloor|forall|flat|bot|bullet|backslash)(?![a-zA-Z])/;
+
+// Fixes backslashes inside JSON strings one character at a time, so already-correct escapes stay as they are.
+function fixBackslashes(t) {
+  let out = '', inStr = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (!inStr) { if (c === '"') inStr = true; out += c; continue; }
+    if (c === '"') { inStr = false; out += c; continue; }
+    if (c === '\n') { out += '\\n'; continue; }
+    if (c === '\r') continue;
+    if (c === '\t') { out += '\\t'; continue; }
+    if (c !== '\\') { out += c; continue; }
+    const n = t[i + 1];
+    if (n === '\\' || n === '"' || n === '/') { out += c + n; i++; continue; }
+    if (n === 'u' && /^[0-9a-fA-F]{4}/.test(t.slice(i + 2, i + 6))) { out += c; continue; }
+    if ('bfnrt'.includes(n) && !LATEX_WORDS.test(t.slice(i + 1))) { out += c; continue; }
+    out += '\\\\'; // a lone LaTeX backslash: escape it
   }
-  throw new Error('The AI model did not return valid JSON. Try again, or pick a stronger model in Settings.');
+  return out;
+}
+
+// Makes almost-JSON from language models parseable: LaTeX backslashes, raw line breaks, trailing commas, fences.
+export function repairJSON(text) {
+  let t = String(text).trim();
+  const fenced = t.match(/```(?:json)?\s*([\s\S]*?)(?:```|$)/i);
+  if (fenced && !t.startsWith('{')) t = fenced[1];
+  const start = t.indexOf('{');
+  if (start > 0) t = t.slice(start);
+  t = fixBackslashes(t);
+  return t.replace(/,\s*([}\]])/g, '$1');
+}
+// Closes brackets left open when a model stops mid-answer, keeping the complete part.
+function closeTruncated(t) {
+  const stack = [];
+  let inStr = false, esc = false, lastSafe = -1;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
+    if (c === '"') inStr = true;
+    else if (c === '{' || c === '[') stack.push(c === '{' ? '}' : ']');
+    else if (c === '}' || c === ']') { stack.pop(); lastSafe = i; }
+  }
+  if (!stack.length) return t;
+  let cut = t.slice(0, lastSafe + 1).replace(/,\s*$/, '');
+  const st = [];
+  inStr = false; esc = false;
+  for (const c of cut) {
+    if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
+    if (c === '"') inStr = true; else if (c === '{' || c === '[') st.push(c === '{' ? '}' : ']'); else if (c === '}' || c === ']') st.pop();
+  }
+  return cut + st.reverse().join('');
+}
+
+export function parseJSON(text) {
+  const repaired = repairJSON(text);
+  // The repaired text comes first: raw "\frac" can parse "successfully" into a form feed.
+  for (const t of [repaired, closeTruncated(repaired), text]) {
+    try { const v = JSON.parse(t); if (v && typeof v === 'object') return v; } catch {}
+  }
+  throw new Error('The AI model did not return valid JSON. Press “Make again”, or pick a stronger model in Settings.');
 }
 
 export async function chatJSON(system, user, opts = {}) {
   const messages = [
-    { role: 'system', content: system + '\n\nReply with one JSON object only. No prose, no code fences.' },
+    { role: 'system', content: system + '\n\nReply with one JSON object only. No prose, no code fences. Inside JSON strings, write every LaTeX backslash twice (\\\\frac, \\\\alpha).' },
     { role: 'user', content: user },
   ];
-  let lastErr;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const out = await chat(messages, { ...opts, json: true });
-    try { return parseJSON(out); } catch (e) { lastErr = e; }
-  }
-  throw lastErr;
+  let out = await chat(messages, { ...opts, json: true });
+  try { return parseJSON(out); } catch {}
+  // Ask the model to fix its own reply once, then try a fresh answer.
+  try {
+    const fixed = await chat([...messages, { role: 'assistant', content: out.slice(0, 30000) },
+      { role: 'user', content: 'That was not valid JSON. Send the same content again as one valid JSON object only, with LaTeX backslashes doubled.' }], { ...opts, json: true, temperature: 0 });
+    return parseJSON(fixed);
+  } catch {}
+  out = await chat(messages, { ...opts, json: true, temperature: 0.2 });
+  return parseJSON(out);
 }
 
 export async function chatStream(messages, onToken, { model, temperature = 0.5, signal } = {}) {

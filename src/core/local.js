@@ -25,16 +25,38 @@ function pump() {
     job().catch(e => console.error('[job]', e)).finally(() => { running--; pump(); });
   }
 }
-// Work that was mid-way when the tab closed can't resume: mark it so the student can retry.
+// Each open tab keeps a heartbeat. Work belongs to the tab that started it; if that tab is gone
+// (closed or reloaded), the next tab picks the work up again instead of losing it.
+const TAB = Math.random().toString(36).slice(2);
+const beat = () => { try { localStorage.setItem(`sf_tab_${TAB}`, String(Date.now())); } catch {} };
+beat();
+setInterval(beat, 4000);
+window.addEventListener('pagehide', () => { try { localStorage.removeItem(`sf_tab_${TAB}`); } catch {} });
+function tabAlive(id) {
+  if (!id) return false;
+  if (id === TAB) return true;
+  const t = Number(localStorage.getItem(`sf_tab_${id}`));
+  return t && Date.now() - t < 15000;
+}
 let recovered = false;
 async function recover() {
   if (recovered) return;
   recovered = true;
-  const msg = 'Stopped because the tab was closed. Try again.';
-  for (const s of await db.all('sources')) if (s.status === 'processing') await db.put('sources', { ...s, status: 'error', error: msg });
-  for (const i of await db.all('items')) if (i.status === 'pending') await db.put('items', { ...i, status: 'error', error: msg });
-  for (const e of await db.all('exams')) if (e.status === 'pending') await db.put('exams', { ...e, status: 'error', error: msg });
-  for (const p of await db.all('papers')) if (p.status === 'pending') await db.put('papers', { ...p, status: 'error', error: msg });
+  for (const k of Object.keys(localStorage)) if (k.startsWith('sf_tab_') && !tabAlive(k.slice(7))) localStorage.removeItem(k);
+  const lost = 'The page was closed while this was being read. Add it again.';
+  for (const s of await db.all('sources')) {
+    if (s.status !== 'processing' || tabAlive(s.owner)) continue;
+    if (s.kind === 'youtube') await resumeSource(s, () => youtubeText(s.meta.url));
+    else if (s.kind === 'chapter') await resumeSource(s, () => chapterText(s.meta));
+    else await db.put('sources', { ...s, status: 'error', error: lost });
+  }
+  for (const i of await db.all('items')) if (i.status === 'pending' && !tabAlive(i.owner)) { await db.put('items', { ...i, owner: TAB }); runItem(i.id); }
+  for (const e of await db.all('exams')) if (e.status === 'pending' && !tabAlive(e.owner)) { await db.put('exams', { ...e, owner: TAB }); enqueue(() => buildPlan(e.id)); }
+  for (const p of await db.all('papers')) if (p.status === 'pending' && !tabAlive(p.owner)) await db.put('papers', { ...p, status: 'error', error: 'The page was closed while this paper was being read. Add it again.' });
+}
+async function resumeSource(s, fn) {
+  await db.put('sources', { ...s, owner: TAB });
+  runSource(s.id, fn);
 }
 
 const profile = async () => db.getSetting('profile', { name: 'Student', prefs: { language: 'English', level: 'CBSE', cls: '12' } });
@@ -43,7 +65,11 @@ const prefsOf = async () => (await profile()).prefs || {};
 // ---------- Sources ----------
 const sourceRow = s => ({ id: s.id, title: s.title, kind: s.kind, status: s.status, error: s.error, meta: s.meta || {}, created_at: s.created_at, chars: (s.text || '').length });
 async function newSource(title, kind, meta = {}, fn) {
-  const id = await db.add('sources', { title, kind, status: 'processing', meta, text: '' });
+  const id = await db.add('sources', { title, kind, status: 'processing', meta, text: '', owner: TAB });
+  runSource(id, fn);
+  return id;
+}
+function runSource(id, fn) {
   enqueue(async () => {
     try {
       const out = await fn();
@@ -54,7 +80,6 @@ async function newSource(title, kind, meta = {}, fn) {
       await db.update('sources', id, { status: 'error', error: e.message });
     }
   });
-  return id;
 }
 function waitForSource(id, timeoutMs = 10 * 60 * 1000) {
   return new Promise((resolve, reject) => {
@@ -83,7 +108,7 @@ async function startItem(sourceId, tool, focus, options = {}, title) {
   const s = await byId('sources', sourceId);
   if (!s) bad('Choose one of your notes.');
   if (!TOOLS[tool]) bad('Unknown tool.');
-  const id = await db.add('items', { source_id: s.id, tool, title: (title || focus || s.title.split(' · ')[0]).slice(0, 120), focus: focus || null, status: 'pending', options, progress: {}, updated_at: new Date().toISOString() });
+  const id = await db.add('items', { source_id: s.id, tool, title: (title || focus || s.title.split(' · ')[0]).slice(0, 120), focus: focus || null, status: 'pending', owner: TAB, options, progress: {}, updated_at: new Date().toISOString() });
   runItem(id);
   return id;
 }
@@ -189,7 +214,10 @@ on('PUT', '/me', async (_, b) => {
 
 on('GET', '/config', async () => {
   const c = await aiConfig();
-  return { syllabus: SYLLABUS, levels: LEVELS, tools: TOOLS, serverTTS: !!c.ttsModel, serverSTT: !!c.sttModel, model: c.model, aiConfigured: !!(c.apiKey || isLocal(c.baseUrl)) };
+  // Connected only once the student has chosen a provider: a key, or a model on this computer they set up.
+  const saved = await db.getSetting('ai', null);
+  const aiConfigured = !!saved && !!(saved.llm_api_key || isLocal(saved.llm_base_url || ''));
+  return { syllabus: SYLLABUS, levels: LEVELS, tools: TOOLS, serverTTS: !!c.ttsModel, serverSTT: !!c.sttModel, model: c.model, aiConfigured };
 });
 on('GET', '/ai', async () => ({ values: await aiSettings(), defaults: AI_DEFAULTS }));
 on('PUT', '/ai', async (_, b) => {
@@ -283,7 +311,7 @@ on('POST', '/items/:id/regenerate', async ({ id }) => {
   const it = await byId('items', id);
   if (!it) notFound();
   if (!it.source_id) bad('The notes this was made from were deleted.');
-  await db.put('items', { ...it, status: 'pending', error: null, progress: {} });
+  await db.put('items', { ...it, status: 'pending', error: null, progress: {}, owner: TAB });
   runItem(it.id);
   return { ok: true };
 });
@@ -370,7 +398,7 @@ on('POST', '/exams', async (_, b) => {
   const ids = [];
   for (const id of (b.source_ids || []).map(Number)) if (await byId('sources', id)) ids.push(id);
   if (!ids.length) bad('Add at least one chapter or set of notes to study from.');
-  const id = await db.add('exams', { title: b.title.slice(0, 120), test_date: b.test_date, level: b.level || (await prefsOf()).level || '', source_ids: ids, status: 'pending' });
+  const id = await db.add('exams', { title: b.title.slice(0, 120), test_date: b.test_date, level: b.level || (await prefsOf()).level || '', source_ids: ids, status: 'pending', owner: TAB });
   enqueue(() => buildPlan(id));
   await markActive();
   return { id };
@@ -386,7 +414,7 @@ on('GET', '/exams/:id', async ({ id }) => {
 on('POST', '/exams/:id/retry', async ({ id }) => {
   const e = await byId('exams', id);
   if (!e) notFound();
-  await db.update('exams', e.id, { status: 'pending', error: null });
+  await db.update('exams', e.id, { status: 'pending', error: null, owner: TAB });
   enqueue(() => buildPlan(e.id));
   return { ok: true };
 });
@@ -452,7 +480,7 @@ on('POST', '/papers', async (_, fd) => {
   const g = k => String(fd.get(k) || '').trim();
   if (!files.length) bad('Add photos or a PDF of the test.');
   if (!g('subject') || !g('cls')) bad('Pick the class and subject.');
-  const id = await db.add('papers', { title: (g('title') || `${g('kind') || 'Test'} · ${g('subject')}`).slice(0, 120), board: g('board') || 'CBSE', class: g('cls'), subject: g('subject'), school: g('school').slice(0, 120), year: g('year').slice(0, 10), kind: g('kind') || 'Unit test', status: 'pending' });
+  const id = await db.add('papers', { title: (g('title') || `${g('kind') || 'Test'} · ${g('subject')}`).slice(0, 120), board: g('board') || 'CBSE', class: g('cls'), subject: g('subject'), school: g('school').slice(0, 120), year: g('year').slice(0, 10), kind: g('kind') || 'Unit test', status: 'pending', owner: TAB });
   enqueue(async () => {
     try {
       // Only the questions are kept. The photos are read once and never saved.

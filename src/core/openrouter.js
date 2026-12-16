@@ -1,0 +1,70 @@
+// One-click connection to OpenRouter (OAuth PKCE): the student signs in there, approves StudyForge,
+// and this browser receives an API key. No StudyForge server takes part, and no key is copied by hand.
+import { setSetting, getSetting } from './db.js';
+import { resetAiCache } from './llm.js';
+
+const BASE = 'https://openrouter.ai/api/v1';
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const randomString = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
+
+export async function startOpenRouterConnect() {
+  const verifier = randomString();
+  const state = randomString();
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  sessionStorage.setItem('sf_or_pkce', JSON.stringify({ verifier, state, back: location.pathname }));
+  const callback = `${location.origin}${import.meta.env.BASE_URL}`;
+  const q = new URLSearchParams({ callback_url: callback, code_challenge: challenge, code_challenge_method: 'S256', state, key_label: 'StudyForge' });
+  location.href = `https://openrouter.ai/auth?${q}`;
+}
+
+// Picks a good free model (and a free one that can read photos), since prices and names change often.
+export async function chooseModels(key) {
+  const res = await fetch(`${BASE}/models`, { headers: key ? { Authorization: `Bearer ${key}` } : {} });
+  const models = (await res.json()).data || [];
+  const free = models.filter(m => Number(m.pricing?.prompt) === 0 && Number(m.pricing?.completion) === 0 && m.id !== 'openrouter/auto');
+  const PREFER = ['deepseek', 'gemini', 'llama-3.3-70b', 'llama-4', 'qwen3', 'qwen', 'gpt-oss', 'mistral', 'gemma'];
+  const rank = m => {
+    const p = PREFER.findIndex(x => m.id.toLowerCase().includes(x));
+    const small = /\b(0\.5|1|1\.5|2|3|4)b\b|mini|tiny|nano/i.test(m.id) ? 1 : 0;
+    return [small, p < 0 ? 99 : p, -(m.context_length || 0)];
+  };
+  const sort = list => list.slice().sort((a, b) => { const x = rank(a), y = rank(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; });
+  const usable = sort(free.filter(m => (m.context_length || 0) >= 16000));
+  const vision = sort(free.filter(m => (m.architecture?.input_modalities || []).includes('image')));
+  return {
+    model: usable[0]?.id || 'openrouter/auto',
+    vision: vision[0]?.id || '',
+    freeCount: free.length,
+  };
+}
+
+// Finishes the sign-in when OpenRouter sends the student back with ?code=… . Returns a message for the page, or null.
+export async function finishOpenRouterConnect() {
+  const params = new URLSearchParams(location.search);
+  const code = params.get('code');
+  const saved = JSON.parse(sessionStorage.getItem('sf_or_pkce') || 'null');
+  if (!code || !saved) return null;
+  sessionStorage.removeItem('sf_or_pkce');
+  history.replaceState(null, '', location.pathname);
+  if (params.get('state') && params.get('state') !== saved.state) return { ok: false, text: 'That sign-in did not match. Try connecting again.' };
+  const res = await fetch(`${BASE}/auth/keys`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, code_verifier: saved.verifier, code_challenge_method: 'S256' }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.key) return { ok: false, text: `OpenRouter did not give a key (${data.error?.message || res.status}). Try connecting again.` };
+  let models = { model: 'openrouter/auto', vision: '', freeCount: 0 };
+  try { models = await chooseModels(data.key); } catch {}
+  const cur = await getSetting('ai', {});
+  await setSetting('ai', { ...cur, llm_base_url: BASE, llm_api_key: data.key, llm_model: models.model, vision_model: models.vision, read_chars: '' });
+  resetAiCache();
+  return { ok: true, text: models.freeCount ? `Connected to OpenRouter. Using the free model ${models.model}.` : 'Connected to OpenRouter.' };
+}
+
+// Lists models from any OpenAI-compatible provider, for the model picker in Settings.
+export async function listModels(baseUrl, key) {
+  const res = await fetch(`${baseUrl.replace(/\/+$/, '')}/models`, { headers: key ? { Authorization: `Bearer ${key}` } : {} });
+  if (!res.ok) throw new Error(`The provider answered ${res.status}`);
+  const data = (await res.json()).data || [];
+  return data.map(m => ({ id: m.id, free: m.pricing ? Number(m.pricing.prompt) === 0 && Number(m.pricing.completion) === 0 : false })).sort((a, b) => b.free - a.free || a.id.localeCompare(b.id));
+}

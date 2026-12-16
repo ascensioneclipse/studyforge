@@ -4,6 +4,7 @@ import { api, daysUntil, fmtDay, localToday } from '../api.js';
 import { useApp, useLoad } from '../ctx.js';
 import Icon from '../components/Icon.jsx';
 import AddSource from '../components/AddSource.jsx';
+import Loading from '../components/Loading.jsx';
 
 function NewExam({ onCancel }) {
   const { user, config } = useApp();
@@ -59,7 +60,7 @@ export default function Exams() {
   const [params, setParams] = useSearchParams();
   const { data } = useLoad('/exams', { poll: d => d.exams.some(e => e.status === 'pending') });
   const showNew = params.get('new') === '1' || (data && !data.exams.length);
-  if (!data) return <div className="waiting"><span className="spinner" /></div>;
+  if (!data) return <Loading />;
   const upcoming = data.exams.filter(e => daysUntil(e.test_date) >= 0);
   const past = data.exams.filter(e => daysUntil(e.test_date) < 0);
   return (

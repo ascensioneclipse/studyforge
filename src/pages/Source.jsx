@@ -6,22 +6,25 @@ import Md from '../components/Md.jsx';
 import ToolPicker from '../components/ToolPicker.jsx';
 import { ItemList } from '../components/Lists.jsx';
 import Icon from '../components/Icon.jsx';
+import { useDialog } from '../components/Dialog.jsx';
+import Loading from '../components/Loading.jsx';
 
 export default function Source() {
   const { id } = useParams();
   const nav = useNavigate();
   const { notify } = useApp();
+  const dialog = useDialog();
   const { data, error, reload } = useLoad(`/sources/${id}`, { poll: d => d.source.status === 'processing' || d.items.some(i => i.status === 'pending') });
   const [showText, setShowText] = useState(false);
   if (error) return <p className="error">{error}</p>;
-  if (!data) return <div className="waiting"><span className="spinner" /> Loading…</div>;
+  if (!data) return <Loading />;
   const s = data.source;
   async function rename() {
-    const title = prompt('Rename these notes', s.title);
+    const title = await dialog.prompt({ title: 'Rename these notes', label: 'Name', value: s.title, confirm: 'Rename' });
     if (title) { await api.patch(`/sources/${s.id}`, { title }); reload(); }
   }
   async function remove() {
-    if (!confirm(`Delete "${s.title}" and keep what you made from it?`)) return;
+    if (!(await dialog.confirm({ title: `Delete "${s.title}"?`, body: 'Quizzes, flashcards and other things you made from it are kept.', confirm: 'Delete', danger: true }))) return;
     await api.del(`/sources/${s.id}`); notify('Notes deleted'); nav('/library');
   }
   return (

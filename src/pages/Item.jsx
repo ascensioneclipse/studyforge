@@ -13,14 +13,17 @@ import PaperTool from '../tools/PaperTool.jsx';
 import Oral from '../tools/Oral.jsx';
 import { stopSpeaking } from '../speech.js';
 import { useEffect } from 'react';
+import { useDialog } from '../components/Dialog.jsx';
+import Loading, { Making } from '../components/Loading.jsx';
 
 const VIEW = { quiz: Quiz, flashcards: Flashcards, summary: Summary, mindmap: MindMap, podcast: Podcast, video: Video, paper: PaperTool, oral: Oral };
-const WAIT = { video: 'Drawing the scenes', podcast: 'Writing the script', paper: 'Setting the paper', mindmap: 'Mapping the chapter' };
+const WAIT = { video: 'Writing the scenes and drawing diagrams', podcast: 'Writing the conversation', paper: 'Setting the paper and marking scheme', mindmap: 'Mapping the chapter', quiz: 'Writing questions', flashcards: 'Making cards', summary: 'Writing revision notes', oral: 'Preparing viva questions' };
 
 export default function Item() {
   const { id } = useParams();
   const nav = useNavigate();
   const { notify } = useApp();
+  const dialog = useDialog();
   const { data, error, reload, setData } = useLoad(`/items/${id}`, { poll: d => d.item.status === 'pending' });
   useEffect(() => () => stopSpeaking(), [id]);
 
@@ -31,16 +34,16 @@ export default function Item() {
   }, [id]);
 
   if (error) return <p className="error">{error}</p>;
-  if (!data) return <div className="waiting"><span className="spinner" /> Loading…</div>;
+  if (!data) return <Loading />;
   const it = data.item;
   const View = VIEW[it.tool];
 
   async function regenerate() {
-    if (!confirm('Make a fresh version? Your progress on this one is cleared.')) return;
+    if (!(await dialog.confirm({ title: 'Make a fresh version?', body: 'Your progress on this one is cleared.', confirm: 'Make again' }))) return;
     await api.post(`/items/${it.id}/regenerate`); reload();
   }
   async function remove() {
-    if (!confirm(`Delete "${it.title}"?`)) return;
+    if (!(await dialog.confirm({ title: `Delete "${it.title}"?`, confirm: 'Delete', danger: true }))) return;
     await api.del(`/items/${it.id}`); notify('Deleted'); nav(it.source_id ? `/sources/${it.source_id}` : '/library');
   }
 
@@ -60,7 +63,7 @@ export default function Item() {
         </div>
       </div>
       {it.status === 'pending' && (
-        <div className="waiting"><span className="spinner" /> <div><b>{WAIT[it.tool] || 'Making it'}…</b><div className="faint">Usually 20–60 seconds. You can leave this page; it keeps going.</div></div></div>
+        <Making title={WAIT[it.tool] || `Making your ${TOOL_INFO[it.tool].name.toLowerCase()}`} />
       )}
       {it.status === 'error' && <div className="error">{it.error} <button className="btn small" style={{ marginLeft: 10 }} onClick={async () => { await api.post(`/items/${it.id}/regenerate`); reload(); }}>Try again</button></div>}
       {it.status === 'ready' && <View key={it.status} item={it} data={it.data} progress={it.progress} save={save} setItem={p => setData(prev => ({ ...prev, item: { ...prev.item, progress: p } }))} />}

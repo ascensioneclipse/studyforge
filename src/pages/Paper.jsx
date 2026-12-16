@@ -3,13 +3,16 @@ import { api } from '../api.js';
 import { useLoad } from '../ctx.js';
 import Md from '../components/Md.jsx';
 import Icon from '../components/Icon.jsx';
+import { useDialog } from '../components/Dialog.jsx';
+import Loading from '../components/Loading.jsx';
 
 export default function Paper() {
   const { id } = useParams();
   const nav = useNavigate();
+  const dialog = useDialog();
   const { data, error } = useLoad(`/papers/${id}`, { poll: d => d.paper.status === 'pending' });
   if (error) return <p className="error">{error}</p>;
-  if (!data) return <div className="waiting"><span className="spinner" /></div>;
+  if (!data) return <Loading />;
   const p = data.paper;
   let n = 0;
   return (
@@ -21,7 +24,7 @@ export default function Paper() {
         </div>
         <div className="row">
           {p.status === 'ready' && <button className="btn primary" onClick={async () => nav(`/items/${(await api.post(`/papers/${p.id}/practice`)).id}`)}>Practise this paper</button>}
-          <button className="btn ghost small danger" onClick={async () => { if (confirm('Delete this paper?')) { await api.del(`/papers/${p.id}`); nav('/papers'); } }}><Icon name="trash" />Delete</button>
+          <button className="btn ghost small danger" onClick={async () => { if (await dialog.confirm({ title: 'Delete this paper?', confirm: 'Delete', danger: true })) { await api.del(`/papers/${p.id}`); nav('/papers'); } }}><Icon name="trash" />Delete</button>
         </div>
       </div>
       {p.status === 'pending' && <div className="waiting"><span className="spinner" /> Reading the questions…</div>}

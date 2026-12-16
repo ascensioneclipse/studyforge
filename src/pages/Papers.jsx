@@ -4,6 +4,8 @@ import { api } from '../api.js';
 import { useApp, useLoad } from '../ctx.js';
 import Icon from '../components/Icon.jsx';
 import { Status } from '../components/Lists.jsx';
+import { useDialog } from '../components/Dialog.jsx';
+import Loading from '../components/Loading.jsx';
 
 const KINDS = ['Unit test', 'Half-yearly', 'Pre-board', 'Annual', 'Board paper', 'Sample paper', 'JEE Main', 'NEET-UG', 'Other'];
 const BOARDS = ['CBSE', 'ICSE / ISC', 'State board', 'JEE Main', 'NEET-UG', 'College', 'Other'];
@@ -54,6 +56,7 @@ function AddPaper({ onDone, onCancel }) {
 export default function Papers() {
   const nav = useNavigate();
   const { notify } = useApp();
+  const dialog = useDialog();
   const [filter, setFilter] = useState({ cls: '', subject: '', q: '' });
   const [adding, setAdding] = useState(false);
   const importRef = useRef();
@@ -72,7 +75,7 @@ export default function Papers() {
     try {
       const d = await api.post('/papers/import', JSON.parse(await file.text()));
       notify(`Added ${d.imported} paper${d.imported > 1 ? 's' : ''}`); reload();
-    } catch (e) { alert(e.message.includes('JSON') ? 'That file is not a past-papers file.' : e.message); }
+    } catch (e) { dialog.alert({ title: 'Could not import', body: e.message.includes('JSON') ? 'That file is not a past-papers file.' : e.message }); }
   }
   async function practise(p) {
     const d = await api.post(`/papers/${p.id}/practice`);
@@ -98,7 +101,7 @@ export default function Papers() {
         <input className="input" style={{ width: 100 }} placeholder="Class" value={filter.cls} onChange={e => setFilter({ ...filter, cls: e.target.value })} aria-label="Class" />
         <input className="input" style={{ width: 160 }} placeholder="Subject" value={filter.subject} onChange={e => setFilter({ ...filter, subject: e.target.value })} aria-label="Subject" />
       </div>
-      {!data ? <div className="waiting"><span className="spinner" /></div> : data.papers.length ? (
+      {!data ? <Loading /> : data.papers.length ? (
         <ul className="list sheet" style={{ padding: '4px 18px' }}>
           {data.papers.map(p => (
             <li key={p.id} className="row" style={{ flexWrap: 'nowrap' }}>

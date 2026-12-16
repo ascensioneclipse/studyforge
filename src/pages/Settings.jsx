@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useApp } from '../ctx.js';
 import { configureSpeech } from '../speech.js';
+import ConnectButton from '../components/Connect.jsx';
+import { listModels } from '../core/openrouter.js';
+import { useDialog } from '../components/Dialog.jsx';
 
 const LANGS = ['English', 'Hindi', 'Hinglish', 'Tamil', 'Bengali', 'Urdu', 'Marathi', 'Telugu', 'Gujarati', 'Kannada', 'Malayalam', 'Punjabi'];
 const CLASSES = ['6', '7', '8', '9', '10', '11', '12', 'College'];
@@ -48,7 +51,13 @@ function AiModel() {
   const [test, setTest] = useState(null);
   const [busy, setBusy] = useState(false);
   const [showKey, setShowKey] = useState(false);
+  const [models, setModels] = useState([]);
   useEffect(() => { api.get('/ai').then(d => setV(d.values)); }, []);
+  useEffect(() => {
+    if (!v?.llm_base_url) return;
+    const t = setTimeout(() => listModels(v.llm_base_url, v.llm_api_key).then(setModels).catch(() => setModels([])), 500);
+    return () => clearTimeout(t);
+  }, [v?.llm_base_url, v?.llm_api_key]);
   if (!v) return null;
   const set = k => e => setV({ ...v, [k]: e.target.value });
   const local = /\/\/(localhost|127\.0\.0\.1)/.test(v.llm_base_url);
@@ -70,6 +79,11 @@ function AiModel() {
     <form className="sheet stack" id="ai" onSubmit={save}>
       <h2>AI model</h2>
       <p className="muted" style={{ margin: 0 }}>StudyForge works with any OpenAI-compatible model. Your key is saved only in this browser and sent only to the provider you choose.</p>
+      <div className="connect-card" style={{ margin: 0 }}>
+        <div><b>Quickest: one click</b><p className="muted" style={{ margin: '4px 0 0' }}>Sign in with OpenRouter (Google sign-in works). A free model is picked for you. Free models have a daily limit; add credit on OpenRouter for more.</p></div>
+        <ConnectButton>{/openrouter/.test(v.llm_base_url) && v.llm_api_key ? 'Reconnect OpenRouter' : 'Connect with OpenRouter'}</ConnectButton>
+      </div>
+      <p className="faint" style={{ margin: 0 }}>Or fill it in yourself. Free keys: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google Gemini</a> · <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer">Groq</a>. Then choose the matching preset and paste the key.</p>
       <div className="lang-row">{PRESETS.map(p => <button type="button" key={p.name} className="chip" onClick={() => setV({ ...v, ...p.v })}>{p.name}</button>)}</div>
       <div className={local ? 'note' : 'note'} style={{ background: local ? 'var(--green-soft)' : 'var(--pen-soft)' }}>
         {local
@@ -84,11 +98,12 @@ function AiModel() {
         </div>
       </label>
       <div className="row" style={{ alignItems: 'flex-start' }}>
-        <label className="field" style={{ flex: 1, minWidth: 200 }}>Model<input className="input" value={v.llm_model} onChange={set('llm_model')} /></label>
-        <label className="field" style={{ flex: 1, minWidth: 200 }}>Model for photos <small>Reads notebook pages. Empty uses the main model.</small><input className="input" value={v.vision_model} onChange={set('vision_model')} /></label>
+        <label className="field" style={{ flex: 1, minWidth: 200 }}>Model {models.length > 0 && <small>{models.length} available; start typing to pick</small>}<input className="input" list="model-list" value={v.llm_model} onChange={set('llm_model')} /></label>
+        <datalist id="model-list">{models.map(m => <option key={m.id} value={m.id}>{m.free ? 'free' : ''}</option>)}</datalist>
+        <label className="field" style={{ flex: 1, minWidth: 200 }}>Model for photos <small>Reads notebook pages. Empty uses the main model.</small><input className="input" list="model-list" value={v.vision_model} onChange={set('vision_model')} /></label>
       </div>
       <details>
-        <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Voices and recordings (optional)</summary>
+        <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Voices, recordings and advanced (optional)</summary>
         <div className="stack" style={{ marginTop: 12 }}>
           <p className="faint" style={{ margin: 0 }}>Without these, podcasts and read-aloud use your browser's own voices, and spoken answers use the browser's speech recognition. Add a speech-to-text model to turn class recordings into notes.</p>
           <div className="row" style={{ alignItems: 'flex-start' }}>
@@ -96,6 +111,8 @@ function AiModel() {
             <label className="field" style={{ flex: 1, minWidth: 120 }}>Teacher's voice<input className="input" value={v.tts_voice_a} onChange={set('tts_voice_a')} /></label>
             <label className="field" style={{ flex: 1, minWidth: 120 }}>Student's voice<input className="input" value={v.tts_voice_b} onChange={set('tts_voice_b')} /></label>
           </div>
+          <label className="field">How much of your notes the model reads at once <small>In characters. Empty: 12,000 for models on this computer, 40,000 otherwise. Lower it if a small model returns broken results; for Ollama you can raise its memory with OLLAMA_CONTEXT_LENGTH=16384.</small>
+            <input className="input" type="number" min="2000" step="1000" value={v.read_chars} onChange={set('read_chars')} placeholder="Automatic" /></label>
           <label className="field">Speech-to-text model<input className="input" value={v.stt_model} onChange={set('stt_model')} placeholder="whisper-1" /></label>
           <div className="row" style={{ alignItems: 'flex-start' }}>
             <label className="field" style={{ flex: 1, minWidth: 220 }}>Different address for voice <small>Only if voice comes from another provider.</small><input className="input" value={v.audio_base_url} onChange={set('audio_base_url')} /></label>
@@ -114,6 +131,7 @@ function AiModel() {
 
 function YourData() {
   const { notify } = useApp();
+  const dialog = useDialog();
   const [usage, setUsage] = useState('');
   const [persisted, setPersisted] = useState(null);
   const fileRef = useRef();
@@ -129,12 +147,12 @@ function YourData() {
     a.click();
   }
   async function restore(file) {
-    if (!confirm('Replace everything in this browser with the backup?')) return;
+    if (!(await dialog.confirm({ title: 'Restore this backup?', body: 'Everything in this browser is replaced with what is in the file.', confirm: 'Restore', danger: true }))) return;
     try { await api.post('/backup', JSON.parse(await file.text())); location.reload(); }
-    catch (e) { alert(e.message.includes('JSON') ? 'That file is not a StudyForge backup.' : e.message); }
+    catch (e) { dialog.alert({ title: 'Could not restore', body: e.message.includes('JSON') ? 'That file is not a StudyForge backup.' : e.message }); }
   }
   async function wipe() {
-    if (prompt('This deletes all your notes, plans, chats, papers and settings from this browser. Type DELETE to confirm.') !== 'DELETE') return;
+    if (!(await dialog.prompt({ title: 'Delete everything?', body: 'All your notes, plans, chats, papers and settings are removed from this browser. This cannot be undone.', typeToConfirm: 'DELETE', confirm: 'Delete everything', danger: true }))) return;
     await api.del('/everything');
     location.href = import.meta.env.BASE_URL;
   }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
-import { speak, stopSpeaking } from '../speech.js';
+import { speak, stopSpeaking, prefetch } from '../speech.js';
 
 const NAMES = { A: 'Asha', B: 'Kabir' };
 export default function Podcast({ data, progress, save }) {
@@ -21,12 +21,13 @@ export default function Podcast({ data, progress, save }) {
     for (let i = start; i < turns.length; i++) {
       if (session.current !== my) return;
       setAt(i);
-      save({ turn: i, fraction: i / turns.length });
+      if (i % 4 === 0) save({ turn: i, fraction: i / turns.length });
+      if (turns[i + 1]) prefetch(turns[i + 1].text, turns[i + 1].speaker === 'B' ? 'B' : 'A');
       await speak(turns[i].text, { voice: turns[i].speaker === 'B' ? 'B' : 'A', rate });
     }
     if (session.current === my) { setPlaying(false); setAt(0); save({ turn: 0, fraction: 1, completed: true }); }
   }
-  function pause() { session.current++; stopSpeaking(); setPlaying(false); }
+  function pause() { session.current++; stopSpeaking(); setPlaying(false); save({ turn: at, fraction: at / turns.length }); }
 
   return (
     <div className="reader">

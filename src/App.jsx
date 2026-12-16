@@ -14,6 +14,10 @@ import Exam from './pages/Exam.jsx';
 import Papers from './pages/Papers.jsx';
 import Paper from './pages/Paper.jsx';
 import Settings from './pages/Settings.jsx';
+import { DialogProvider } from './components/Dialog.jsx';
+import ConnectButton from './components/Connect.jsx';
+import Onboarding from './components/Onboarding.jsx';
+import { finishOpenRouterConnect } from './core/openrouter.js';
 
 const NAV = [
   ['/', 'home', 'Home'], ['/ask', 'ask', 'Ask'], ['/library', 'library', 'My notes'],
@@ -24,21 +28,28 @@ export default function App() {
   const [user, setUser] = useState(undefined);
   const [config, setConfig] = useState(null);
   const [toast, setToast] = useState('');
+  const [skipped, setSkipped] = useState(() => sessionStorage.getItem('sf_skip_connect') === '1');
 
   useEffect(() => {
-    api.get('/me').then(d => setUser(d.user)).catch(e => setUser({ error: e.message }));
+    // Coming back from OpenRouter's sign-in? Swap the code for a key before loading the app.
+    finishOpenRouterConnect()
+      .then(msg => { if (msg) setToast(msg.text); })
+      .catch(e => setToast(`Could not finish connecting: ${e.message}`))
+      .finally(() => api.get('/me').then(d => setUser(d.user)).catch(e => setUser({ error: e.message })));
   }, []);
   useEffect(() => {
-    if (user) api.get('/config').then(c => { setConfig(c); configureSpeech(c); });
+    if (user) api.get('/config').then(c => { setConfig(c); configureSpeech(c, user.prefs); });
   }, [user?.id]);
-  useEffect(() => { if (toast) { const t = setTimeout(() => setToast(''), 2600); return () => clearTimeout(t); } }, [toast]);
+  useEffect(() => { if (config && user) configureSpeech(config, user.prefs); }, [user?.prefs?.language]);
+  useEffect(() => { if (toast) { const t = setTimeout(() => setToast(''), toast.length > 60 ? 6000 : 2600); return () => clearTimeout(t); } }, [toast]);
 
   if (user === undefined) return null;
   if (user.error) return <div className="main"><p className="error">Could not reach the StudyForge server: {user.error}</p></div>;
-  if (!config) return <div className="main waiting"><span className="spinner" /> Loading…</div>;
+  if (!config) return null;
 
   return (
     <AppCtx.Provider value={{ user, setUser, config, setConfig, notify: setToast }}>
+      <DialogProvider>
       <div className="shell">
         <nav className="nav" aria-label="Main">
           <Link to="/" className="brand"><img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />StudyForge</Link>
@@ -49,10 +60,16 @@ export default function App() {
         </nav>
         <main className="main">
           {!config.aiConfigured && (
-            <p className="note" style={{ marginBottom: 20 }}>
-              No AI model is connected yet, so nothing can be made from your notes.{' '}
-              <Link to="/settings#ai">Connect one in Settings</Link>
-            </p>
+            <div className="connect-card">
+              <div>
+                <b>Connect an AI to start making lessons</b>
+                <p className="muted" style={{ margin: '4px 0 0' }}>Sign in with OpenRouter and StudyForge sets up a free model for you. No key to copy.</p>
+              </div>
+              <div className="row">
+                <ConnectButton />
+                <Link to="/settings#ai" className="btn ghost">Other options</Link>
+              </div>
+            </div>
           )}
           <Routes>
             <Route path="/" element={<Home />} />
@@ -70,7 +87,9 @@ export default function App() {
           </Routes>
         </main>
       </div>
+      {!config.aiConfigured && !skipped && <Onboarding onClose={() => { sessionStorage.setItem('sf_skip_connect', '1'); setSkipped(true); }} />}
       {toast && <div className="toast" role="status">{toast}</div>}
+      </DialogProvider>
     </AppCtx.Provider>
   );
 }

@@ -1,63 +1,136 @@
 // Speech out: your AI provider's voice model if you set one in Settings, otherwise the browser's own voices.
 // Speech in: the browser's speech recognition where it exists, otherwise a recording sent to your speech-to-text model.
 import { tts, stt } from './core/llm.js';
+
 let serverTTS = false;
 let serverSTT = false;
-export function configureSpeech(cfg) { serverTTS = !!cfg.serverTTS; serverSTT = !!cfg.serverSTT; }
+let lang = 'en-IN';
+const LANG = { Hindi: 'hi-IN', Tamil: 'ta-IN', Bengali: 'bn-IN', Urdu: 'ur-IN', Marathi: 'mr-IN', Telugu: 'te-IN', Gujarati: 'gu-IN', Kannada: 'kn-IN', Malayalam: 'ml-IN', Punjabi: 'pa-IN' };
+export function configureSpeech(cfg, prefs) {
+  serverTTS = !!cfg.serverTTS; serverSTT = !!cfg.serverSTT;
+  if (prefs) lang = LANG[prefs.language] || 'en-IN';
+}
+
+// Turns LaTeX and symbols into words a voice can say.
+const GREEK = 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi pi rho sigma tau phi chi psi omega'.split(' ');
+export function speakable(text) {
+  let s = String(text);
+  const math = t => t
+    .replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, ' $1 over $2 ')
+    .replace(/\\sqrt\s*\{([^{}]*)\}/g, ' root of $1 ')
+    .replace(/\^\s*\{?2\}?/g, ' squared ').replace(/\^\s*\{?3\}?/g, ' cubed ').replace(/\^\s*\{([^{}]*)\}/g, ' to the power $1 ').replace(/\^\s*(\w)/g, ' to the power $1 ')
+    .replace(/_\s*\{?0\}?/g, ' nought ').replace(/_\s*\{([^{}]*)\}/g, ' $1 ').replace(/_\s*(\w)/g, ' $1 ')
+    .replace(new RegExp(`\\\\(${GREEK.join('|')})`, 'gi'), ' $1 ')
+    .replace(/\\times|\\cdot/g, ' times ').replace(/\\propto/g, ' is proportional to ').replace(/\\approx/g, ' is about ')
+    .replace(/\\(neq|ne)\b/g, ' is not equal to ').replace(/\\(leq|le)\b/g, ' is at most ').replace(/\\(geq|ge)\b/g, ' is at least ')
+    .replace(/\\(rightarrow|to)\b/g, ' gives ').replace(/\\infty/g, ' infinity ').replace(/\\Delta/g, ' delta ').replace(/\\vec\s*\{?(\w)\}?/g, ' vector $1 ')
+    .replace(/\\(sin|cos|tan|log|ln)\b/g, ' $1 ').replace(/\\(int)\b/g, ' integral of ').replace(/\\sum/g, ' sum of ').replace(/\\degree|\^\\circ/g, ' degrees ')
+    .replace(/\\[a-zA-Z]+/g, ' ').replace(/[{}]/g, ' ')
+    .replace(/=/g, ' equals ').replace(/\+/g, ' plus ').replace(/(\s)-(\s)/g, ' minus ').replace(/\//g, ' over ');
+  s = s.replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => math(t)).replace(/\$([^$]+)\$/g, (_, t) => math(t));
+  return s.replace(/```[\s\S]*?```/g, ' ').replace(/[*#_`>|~]/g, ' ').replace(/\[(.*?)\]\(.*?\)/g, '$1').replace(/\s+/g, ' ').trim();
+}
+
+// Splits at sentence ends but not inside numbers like 3.14 or abbreviations like e.g.
+function sentences(text) {
+  const out = text.split(/(?<=[.!?।])\s+(?=[A-Z0-9"'(\u0900-\u0DFF])/);
+  // merge tiny fragments so the voice keeps a natural rhythm
+  const merged = [];
+  for (const p of out.map(x => x.trim()).filter(Boolean)) {
+    if (merged.length && (merged[merged.length - 1].length < 25 || p.length < 6)) merged[merged.length - 1] += ' ' + p;
+    else merged.push(p);
+  }
+  return merged.length ? merged : [text];
+}
+
+let voices = [];
+function loadVoices() { if ('speechSynthesis' in window) voices = speechSynthesis.getVoices(); }
+if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.addEventListener?.('voiceschanged', loadVoices); }
+const QUALITY = /natural|neural|online|google|premium|enhanced|siri/i;
+function pickVoice(which) {
+  if (!voices.length) loadVoices();
+  const base = lang.split('-')[0];
+  const exact = voices.filter(v => v.lang.replace('_', '-') === lang);
+  const sameLang = voices.filter(v => v.lang.startsWith(base));
+  const english = voices.filter(v => /^en[-_](IN|GB|US|AU)/i.test(v.lang));
+  const pool = (exact.length ? exact : sameLang.length ? sameLang : english.length ? english : voices)
+    .slice().sort((a, b) => QUALITY.test(b.name) - QUALITY.test(a.name));
+  if (!pool.length) return null;
+  const female = /female|zira|samantha|veena|heera|swara|neerja|aria|jenny|sonia|libby|kalpana|google .*english/i;
+  const male = /\bmale|david|daniel|rishi|ravi|prabhat|madhur|guy|ryan|hemant/i;
+  if (which === 'B') return pool.find(v => male.test(v.name) && !/female/i.test(v.name)) || pool[1] || pool[0];
+  return pool.find(v => female.test(v.name)) || pool[0];
+}
 
 let current = null;
 export function stopSpeaking() {
-  if (current) { current.cancelled = true; current.audio?.pause(); current = null; }
+  if (current) { current.cancelled = true; current.audio?.pause(); current.finish?.(); current = null; }
   if ('speechSynthesis' in window) speechSynthesis.cancel();
 }
 
-function browserVoice(which) {
-  const voices = speechSynthesis.getVoices();
-  const en = voices.filter(v => /en[-_](IN|GB|US)/i.test(v.lang));
-  const pool = en.length ? en : voices;
-  if (!pool.length) return null;
-  const female = pool.filter(v => /female|zira|samantha|veena|heera|google uk english female|aria|jenny/i.test(v.name));
-  const male = pool.filter(v => /male|david|daniel|rishi|ravi|google uk english male|guy/i.test(v.name) && !/female/i.test(v.name));
-  return which === 'B' ? (male[0] || pool[1] || pool[0]) : (female[0] || pool[0]);
-}
-
-// Speaks text and resolves when it finishes (or is stopped).
-export function speak(text, { voice = 'A', rate = 1 } = {}) {
+/**
+ * Speaks text; resolves when it ends or is stopped.
+ * onProgress(fraction 0..1) reports how far through the text the voice is, for syncing visuals.
+ */
+export async function speak(text, { voice = 'A', rate = 1, onProgress } = {}) {
+  stopSpeaking();
   const job = { cancelled: false };
   current = job;
-  const clean = text.replace(/\$\$?([^$]+)\$\$?/g, '$1').replace(/[*#_`>]/g, '');
+  const clean = speakable(text);
+  if (!clean) return;
   if (serverTTS) {
-    return tts(clean, voice)
-      .then(blob => new Promise(resolve => {
-        if (job.cancelled) return resolve();
+    try {
+      const blob = await tts(clean, voice);
+      if (job.cancelled) return;
+      return await new Promise(resolve => {
         const audio = new Audio(URL.createObjectURL(blob));
         audio.playbackRate = rate;
         job.audio = audio;
-        audio.onended = audio.onerror = () => resolve();
+        job.finish = resolve;
+        audio.ontimeupdate = () => audio.duration && onProgress?.(audio.currentTime / audio.duration);
+        audio.onended = audio.onerror = () => { URL.revokeObjectURL(audio.src); resolve(); };
         audio.play().catch(() => resolve());
-      }))
-      .catch(() => (job.cancelled ? undefined : browserSpeak(clean, voice, rate, job)));
+      });
+    } catch {
+      if (job.cancelled) return;
+      // Provider voice failed: fall back to the browser voice for this line.
+    }
   }
-  return browserSpeak(clean, voice, rate, job);
+  return browserSpeak(clean, voice, rate, job, onProgress);
 }
-function browserSpeak(text, voice, rate, job) {
+
+// Warms the cache for a line that is about to be spoken, so there is no gap before it.
+export function prefetch(text, voice = 'A') {
+  if (serverTTS) tts(speakable(text), voice).catch(() => {});
+}
+
+function browserSpeak(text, voice, rate, job, onProgress) {
   if (!('speechSynthesis' in window)) return Promise.resolve();
+  const parts = sentences(text);
+  const total = parts.reduce((a, p) => a + p.length, 0);
   return new Promise(resolve => {
-    // Long text is split into sentences: some browsers stop speaking after ~15 seconds.
-    const parts = text.match(/[^.!?।]+[.!?।]*\s*/g) || [text];
-    let i = 0;
+    let i = 0, said = 0;
+    job.finish = resolve;
     const next = () => {
-      if (job.cancelled || i >= parts.length) return resolve();
-      const u = new SpeechSynthesisUtterance(parts[i++]);
-      const v = browserVoice(voice);
-      if (v) u.voice = v;
+      if (job.cancelled || i >= parts.length) { onProgress?.(1); return resolve(); }
+      const part = parts[i++];
+      onProgress?.(said / total);
+      said += part.length;
+      const u = new SpeechSynthesisUtterance(part);
+      const v = pickVoice(voice);
+      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = lang;
       u.rate = rate;
-      u.pitch = voice === 'B' ? 0.9 : 1.05;
-      u.onend = next;
-      u.onerror = () => resolve();
+      u.pitch = voice === 'B' ? 0.92 : 1.04;
+      // Some browsers never fire 'end'; don't let playback hang if that happens.
+      const guard = setTimeout(() => { u.onend = u.onerror = null; next(); }, (part.split(/\s+/).length / (2.6 * rate)) * 1000 + 4000);
+      u.onend = () => { clearTimeout(guard); next(); };
+      u.onerror = e => { clearTimeout(guard); if (e.error === 'interrupted' || e.error === 'canceled') resolve(); else next(); };
       speechSynthesis.speak(u);
+      // Chrome pauses long speech after ~15s unless nudged.
+      if (speechSynthesis.paused) speechSynthesis.resume();
     };
-    next();
+    // Chrome drops speech queued in the same tick as cancel().
+    setTimeout(next, 60);
   });
 }
 
@@ -65,12 +138,13 @@ const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const canListen = () => !!Recognition || (serverSTT && !!navigator.mediaDevices && 'MediaRecorder' in window);
 
 // Starts listening. onText gets the running transcript; returns a stop() that resolves to the final text.
-export function listen(onText, lang = 'en-IN') {
+export function listen(onText, language = lang) {
   if (Recognition && !serverSTT) {
     const r = new Recognition();
-    r.lang = lang; r.interimResults = true; r.continuous = true;
+    r.lang = language; r.interimResults = true; r.continuous = true;
     let finalText = '';
     let resolveStop;
+    let stopping = false;
     const done = new Promise(res => { resolveStop = res; });
     r.onresult = e => {
       let interim = '';
@@ -80,10 +154,11 @@ export function listen(onText, lang = 'en-IN') {
       }
       onText((finalText + interim).trim());
     };
-    r.onend = () => resolveStop(finalText.trim());
-    r.onerror = () => resolveStop(finalText.trim());
+    // Chrome ends recognition after a pause; keep listening until the student presses stop.
+    r.onend = () => { if (stopping) resolveStop(finalText.trim()); else { try { r.start(); } catch { resolveStop(finalText.trim()); } } };
+    r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { stopping = true; onText('Microphone blocked. Allow it in the address bar, or type instead.'); } };
     r.start();
-    return { stop: () => { r.stop(); return done; } };
+    return { stop: () => { stopping = true; r.stop(); return done; } };
   }
   let rec, chunks = [], stream;
   const ready = navigator.mediaDevices.getUserMedia({ audio: true }).then(s => {
@@ -92,9 +167,10 @@ export function listen(onText, lang = 'en-IN') {
     rec.ondataavailable = e => chunks.push(e.data);
     rec.start();
     onText('Recording… press stop when you finish.');
-  });
+  }).catch(() => onText('Microphone blocked. Allow it in the address bar, or type instead.'));
   return {
     stop: () => ready.then(() => new Promise(resolve => {
+      if (!rec) return resolve('');
       rec.onstop = async () => {
         stream.getTracks().forEach(t => t.stop());
         onText('Turning your answer into text…');

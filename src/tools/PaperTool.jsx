@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import Md from '../components/Md.jsx';
+import { useDialog } from '../components/Dialog.jsx';
 
 export default function PaperTool({ item, data, progress, setItem }) {
+  const dialog = useDialog();
   const [answers, setAnswers] = useState(progress.answers || {});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -24,7 +26,8 @@ export default function PaperTool({ item, data, progress, setItem }) {
     await api.put(`/items/${item.id}/progress`, { progress: { started: t } });
   }
   async function submit() {
-    if (!confirm('Hand in the paper for marking?')) return;
+    const unanswered = total - Object.values(answers).filter(Boolean).length;
+    if (!(await dialog.confirm({ title: 'Hand in the paper?', body: unanswered ? `${unanswered} question${unanswered > 1 ? 's are' : ' is'} still blank. You can't change answers after marking.` : "You can't change answers after marking.", confirm: 'Hand in' }))) return;
     setBusy(true); setError('');
     try {
       const d = await api.post(`/items/${item.id}/grade`, { answers });

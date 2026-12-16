@@ -5,6 +5,7 @@ import { useApp, useLoad } from '../ctx.js';
 import Md from '../components/Md.jsx';
 import Icon from '../components/Icon.jsx';
 import { speak, stopSpeaking, listen, canListen } from '../speech.js';
+import { useDialog } from '../components/Dialog.jsx';
 
 const STARTERS = ['Explain Coulomb\'s law like I\'m seeing it for the first time', 'Mujhe photosynthesis Hinglish mein samjhao', 'Why is the sky blue? Give me the physics', 'Quiz me on quadratic equations'];
 const MAKE = ['video', 'podcast', 'quiz', 'flashcards', 'mindmap', 'summary'];
@@ -13,6 +14,7 @@ export default function Ask() {
   const { id } = useParams();
   const nav = useNavigate();
   const { user, notify } = useApp();
+  const dialog = useDialog();
   const chats = useLoad('/chats');
   const [msgs, setMsgs] = useState([]);
   const [text, setText] = useState('');
@@ -68,7 +70,7 @@ export default function Ask() {
     } catch (e) { setError(e.message); }
   }
   async function attachLink() {
-    const url = prompt('Paste a YouTube link');
+    const url = await dialog.prompt({ title: 'Add a YouTube video', label: 'Video link', placeholder: 'https://youtu.be/…', type: 'url', confirm: 'Add video' });
     if (!url) return;
     try { const d = await api.post('/sources/link', { url }); setAttached(a => [...a, { id: d.ids[0], name: 'YouTube video' }]); }
     catch (e) { setError(e.message); }
@@ -92,7 +94,7 @@ export default function Ask() {
     } catch (e) { setError(e.message); }
   }
   async function removeChat(cid) {
-    if (!confirm('Delete this chat?')) return;
+    if (!(await dialog.confirm({ title: 'Delete this chat?', confirm: 'Delete', danger: true }))) return;
     await api.del(`/chats/${cid}`); chats.reload();
     if (String(cid) === id) nav('/ask');
   }

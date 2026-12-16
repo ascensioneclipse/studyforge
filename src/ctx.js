@@ -18,6 +18,14 @@ export function useLoad(url, { poll } = {}) {
       if (poll && poll(d)) timer.current = setTimeout(load, 2500);
     } catch (e) { setError(e.message); }
   }, [url]);
-  useEffect(() => { setData(null); load(); return () => clearTimeout(timer.current); }, [load]);
+  // Keeps showing the last data while new data loads, so nothing flashes.
+  useEffect(() => { load(); return () => clearTimeout(timer.current); }, [load]);
   return { data, error, reload: load, setData };
+}
+
+// A spinner that only appears if loading takes long enough to notice.
+export function useDelayed(ms = 300) {
+  const [show, setShow] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setShow(true), ms); return () => clearTimeout(t); }, []);
+  return show;
 }

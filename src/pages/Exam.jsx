@@ -3,26 +3,29 @@ import { api, daysUntil, fmtDay, localToday } from '../api.js';
 import { useApp, useLoad } from '../ctx.js';
 import StepRow from '../components/StepRow.jsx';
 import Icon from '../components/Icon.jsx';
+import { useDialog } from '../components/Dialog.jsx';
+import Loading from '../components/Loading.jsx';
 
 export default function Exam() {
   const { id } = useParams();
   const nav = useNavigate();
   const { notify } = useApp();
+  const dialog = useDialog();
   const { data, error, reload } = useLoad(`/exams/${id}`, { poll: d => d.exam.status === 'pending' });
   if (error) return <p className="error">{error}</p>;
-  if (!data) return <div className="waiting"><span className="spinner" /></div>;
+  if (!data) return <Loading />;
   const { exam, steps } = data;
   const today = localToday();
   const days = [...new Set(steps.map(s => s.day))].sort();
   const n = daysUntil(exam.test_date);
 
   async function move() {
-    const d = prompt('New test date (YYYY-MM-DD)', exam.test_date);
-    if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+    const d = await dialog.prompt({ title: 'Change the test date', body: 'Steps you have not done yet are spread over the new days.', label: 'Test date', type: 'date', value: exam.test_date, min: localToday(), confirm: 'Change date' });
+    if (!d) return;
     await api.patch(`/exams/${exam.id}`, { test_date: d }); notify('Plan spread over the new dates'); reload();
   }
   async function remove() {
-    if (!confirm(`Delete the plan for "${exam.title}"? What you made in it stays in My notes.`)) return;
+    if (!(await dialog.confirm({ title: `Delete the plan for "${exam.title}"?`, body: 'What you made in it stays in My notes.', confirm: 'Delete plan', danger: true }))) return;
     await api.del(`/exams/${exam.id}`); nav('/exams');
   }
   return (

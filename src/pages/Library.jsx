@@ -4,6 +4,7 @@ import { useLoad } from '../ctx.js';
 import Icon from '../components/Icon.jsx';
 import AddSource from '../components/AddSource.jsx';
 import { SourceList, ItemList } from '../components/Lists.jsx';
+import Loading from '../components/Loading.jsx';
 
 export default function Library() {
   const nav = useNavigate();
@@ -24,11 +25,11 @@ export default function Library() {
       {tab === 'notes' && (sources.data ? (sources.data.sources.length
         ? <div className="sheet" style={{ padding: '4px 18px' }}><SourceList sources={sources.data.sources} /></div>
         : <div className="empty"><h3>No notes yet</h3><p>Add photos, PDFs, recordings, YouTube links or an NCERT chapter.</p><button className="btn primary" onClick={() => setAdding(true)}>Add notes</button></div>)
-        : <div className="waiting"><span className="spinner" /></div>)}
+        : <Loading />)}
       {tab === 'made' && (items.data ? (items.data.items.length
         ? <div className="sheet" style={{ padding: '4px 18px' }}><ItemList items={items.data.items} /></div>
         : <div className="empty"><h3>Nothing made yet</h3><p>Open a note and pick a study tool.</p></div>)
-        : <div className="waiting"><span className="spinner" /></div>)}
+        : <Loading />)}
       {adding && <AddSource onClose={() => setAdding(false)} onAdded={ids => { setAdding(false); ids.length === 1 ? nav(`/sources/${ids[0]}`) : sources.reload(); }} />}
     </>
   );
