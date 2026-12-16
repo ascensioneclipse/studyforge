@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApp, useLoad } from '../ctx.js';
 import Md from '../components/Md.jsx';
@@ -45,6 +45,12 @@ export default function Source() {
           {s.error}
           {(s.kind === 'youtube' || s.kind === 'chapter') && <button className="btn small" style={{ marginLeft: 12 }} onClick={async () => { await api.post(`/sources/${s.id}/retry`); reload(); }}>Try again</button>}
         </div>
+      )}
+      {s.status === 'ready' && (
+        <Link to={`/viva/${s.id}`} className="viva-cta">
+          <span className="orb idle small"><Icon name="mic" /></span>
+          <span><b>Take a viva</b><small>An examiner asks you questions out loud. Just answer by talking.</small></span>
+        </Link>
       )}
       {s.status !== 'error' && (
         <section className="sheet">

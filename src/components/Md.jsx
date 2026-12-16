@@ -9,6 +9,9 @@ const marked = new Marked({ breaks: true, gfm: true });
 marked.use({ renderer: { html: ({ text }) => esc(text) }, walkTokens: t => { if (t.type === 'link' && !/^https?:/i.test(t.href)) t.href = '#'; } });
 
 export function renderMath(tex, display) {
+  // Models sometimes escape twice, sending \\rightarrow (a line break, then the word) for \rightarrow.
+  // A line break straight before a letter is almost never meant, so read it as one backslash.
+  tex = tex.replace(/\\\\(?=[a-zA-Z])/g, '\\');
   try { return katex.renderToString(tex, { displayMode: display, throwOnError: false, strict: false }); }
   catch { return esc(tex); }
 }

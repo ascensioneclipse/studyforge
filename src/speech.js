@@ -135,6 +135,7 @@ function browserSpeak(text, voice, rate, job, onProgress) {
 }
 
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+export const liveListening = () => !!Recognition && !serverSTT;
 export const canListen = () => !!Recognition || (serverSTT && !!navigator.mediaDevices && 'MediaRecorder' in window);
 
 // Starts listening. onText gets the running transcript; returns a stop() that resolves to the final text.

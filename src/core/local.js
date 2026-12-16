@@ -4,7 +4,7 @@ import * as db from './db.js';
 import { today, addDays, markActive, streak } from './db.js';
 import { aiConfig, aiSettings, resetAiCache, chat, chatJSON, chatStream, readImages, isLocal, AI_DEFAULTS } from './llm.js';
 import { imageToDataUrl, imagesText, pdfText, pdfPages, youtubeText, youtubeId, audioText, chapterText } from './ingest.js';
-import { TOOLS, generateTool, gradePaper, gradeOral, planSteps } from './tools.js';
+import { TOOLS, generateTool, gradePaper, gradeOral, planSteps, vivaTurn } from './tools.js';
 import { chunk, select } from './retrieve.js';
 import { SYLLABUS, LEVELS } from './syllabus.js';
 
@@ -526,6 +526,25 @@ on('POST', '/papers/:id/practice', async ({ id }) => {
     text: data.sections.flatMap(s => s.questions.map(q => `${q.q}\nAnswer: ${q.answer || ''}`)).join('\n\n') });
   return { id: await db.add('items', { source_id: sid, tool: 'paper', title: p.title, status: 'ready', data, progress: {}, updated_at: new Date().toISOString() }) };
 });
+
+// ---------- Live viva ----------
+on('POST', '/viva', async (_, b) => {
+  const src = await byId('sources', b.source_id);
+  if (!src || src.status !== 'ready') bad('Those notes are not ready yet.');
+  const history = (b.history || []).slice(0, 20).map(h => ({ q: String(h.q || '').slice(0, 600), a: String(h.a || '').slice(0, 3000) }));
+  const total = Math.min(Math.max(Number(b.total) || 6, 2), 15);
+  const turn = await vivaTurn({ text: src.text, title: src.title, prefs: await prefsOf(), history, total });
+  if (history.length) await markActive();
+  if (!turn.question && history.length < total) bad('The AI did not ask a question. Try again.');
+  return turn;
+});
+on('POST', '/vivas', async (_, b) => {
+  const list = await db.getSetting('vivas', []);
+  list.unshift({ at: new Date().toISOString(), source_id: b.source_id, title: String(b.title || '').slice(0, 160), score: b.score, out_of: b.out_of });
+  await db.setSetting('vivas', list.slice(0, 50));
+  return { ok: true };
+});
+on('GET', '/vivas', async () => ({ vivas: await db.getSetting('vivas', []) }));
 
 on('GET', '/backup', async () => db.exportAll());
 on('POST', '/backup', async (_, b) => { await db.importAll(b); resetAiCache(); return { ok: true }; });

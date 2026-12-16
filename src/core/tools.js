@@ -216,3 +216,34 @@ JSON: {"steps": [{"source_id": number, "tool": string, "topic": string, "title":
   if (steps[steps.length - 1].tool !== 'paper') steps.push({ source_id: chapters[0].id, tool: 'paper', topic: '', title: 'Full practice paper' });
   return steps;
 }
+
+// Live viva: one examiner turn. history is [{q, a}] so far; returns what to say next.
+export async function vivaTurn({ text, title, prefs, history, total }) {
+  const material = fitText(text, title, Math.min((await aiConfig()).readChars, 24000));
+  const asked = history.length;
+  const last = history[asked - 1];
+  const finishing = asked >= total;
+  const transcript = history.map((h, i) => `Q${i + 1}: ${h.q}\nStudent: ${h.a || '(no answer)'}`).join('\n');
+  const task = !asked
+    ? `Greet the student in one short sentence and ask the first question: a simple, open question about a central idea.`
+    : `React to the student's last answer like a kind, honest examiner: at most 2 short spoken sentences saying what was right and correcting what was wrong or missing. Score that answer from 0 to 5.
+${finishing
+    ? 'This was the last question. Then give a closing remark of 2 sentences: overall how they did and the one topic to revise. Set "question" to "".'
+    : `Then ask question ${asked + 1} of ${total}. Adapt: if the last answer was weak, ask an easier follow-up on the same idea; if it was strong, go deeper (a "why" or "what if" question) or move to another part of the chapter. Do not repeat a question.`}`;
+  const out = await chatJSON(baseSystem(prefs) + `
+You are conducting a spoken viva (oral exam). Everything you write is read aloud, so: no Markdown, no LaTeX, no lists, say formulas and symbols in words, keep questions short (one sentence) and answerable in under a minute.`,
+    `Material, titled "${title}":
+"""
+${material}
+"""
+
+${transcript ? `The viva so far:\n${transcript}\n\n` : ''}${task}
+JSON: {"feedback": string ("" for the first turn), "score": number 0-5 or null for the first turn, "question": string, "closing": string ("" unless this is the end)}`, { temperature: 0.5 });
+  const score = out.score == null || out.score === '' ? null : Math.max(0, Math.min(5, Math.round(Number(out.score)) || 0));
+  return {
+    feedback: str(pick(out, 'feedback', 'reaction', 'comment')),
+    score: asked ? score ?? 0 : null,
+    question: finishing ? '' : str(pick(out, 'question', 'next_question', 'q')),
+    closing: finishing ? str(pick(out, 'closing', 'summary', 'final')) : '',
+  };
+}

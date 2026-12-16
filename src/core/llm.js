@@ -133,7 +133,7 @@ export async function chat(messages, { model, temperature = 0.4, json = false, m
 
 // LaTeX commands that start with a letter JSON treats as an escape (\f, \b, \n, \r, \t):
 // a model writing "\frac" in JSON means the LaTeX command, not a form feed followed by "rac".
-const LATEX_WORDS = /^(frac|dfrac|tfrac|beta|bar|binom|boxed|bf|big|bigl|bigr|bigg|times|theta|text|textbf|textit|tan|tanh|tau|to|top|triangle|tilde|therefore|nabla|neq|ne|nu|not|neg|newline|rho|right|rightarrow|Rightarrow|rangle|rm|rceil|rfloor|forall|flat|bot|bullet|backslash)(?![a-zA-Z])/;
+const LATEX_WORDS = /^(frac|dfrac|tfrac|beta|bar|binom|boxed|bf|big|bigl|bigr|bigg|times|theta|text|textbf|textit|tan|tanh|tau|to|top|triangle|tilde|therefore|nabla|neq|ne|nu|not|neg|newline|rho|right|rightarrow|Rightarrow|rightleftharpoons|rightharpoonup|rangle|rm|rceil|rfloor|forall|flat|bot|bullet|backslash)(?![a-zA-Z])/;
 
 // Fixes backslashes inside JSON strings one character at a time, so already-correct escapes stay as they are.
 function fixBackslashes(t) {

@@ -18,6 +18,7 @@ leaves your computer at all.
 | **Home** | Countdown to the next test, today's steps, study streak and what you were in the middle of. |
 | **Ask** | A tutor chat that uses your own notes, answers in any language (English, Hindi, Hinglish, Tamil, Bengali, Urdu, Marathi, Telugu…), takes photos, PDFs and YouTube links, listens to spoken questions, reads answers aloud, and turns any answer into a quiz, video, flashcards and more. |
 | **Past papers** | Photograph a test you sat; only its questions are kept (names, roll numbers and handwriting are left out, and photos are never saved). Practise it as a marked paper. Share papers with classmates as a file and import theirs. |
+| **Viva** | A hands-free spoken viva: the examiner asks out loud, listens, notices when you stop talking, reacts to your answer and asks an easier or harder follow-up. Made for phones. Say “repeat”, “skip” or “stop”. |
 | **Focus timer** | A timer in the sidebar (on Home on a phone) for 15 to 60 minute sessions with breaks. Focus minutes count towards your streak. |
 | **Quick search** | Press Ctrl+K or / to jump to any note, lesson, chat, plan or paper. |
 | **Look and feel** | Light, dark or match your device; six colours; four text sizes; reading fonts; plain, graph, ruled or dotted paper; animations on or off. A daily quote or study tip in the sidebar. |

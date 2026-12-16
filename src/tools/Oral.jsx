@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApp } from '../ctx.js';
 import Icon from '../components/Icon.jsx';
@@ -64,7 +65,10 @@ export default function Oral({ item, data, progress, setItem }) {
     <div className="reader stack">
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <span className="q-count">Question {i + 1} of {qs.length}</span>
-        <button className="btn small" onClick={() => speak(q.q)}><Icon name="speaker" />Hear it again</button>
+        <div className="row">
+          {item.source_id && <Link className="btn small" to={`/viva/${item.source_id}`}><Icon name="mic" />Hands-free viva</Link>}
+          <button className="btn small" onClick={() => speak(q.q)}><Icon name="speaker" />Hear it again</button>
+        </div>
       </div>
       <p className="question">{q.q}</p>
       {!done ? (
