@@ -18,6 +18,9 @@ import { DialogProvider } from './components/Dialog.jsx';
 import ConnectButton from './components/Connect.jsx';
 import Onboarding from './components/Onboarding.jsx';
 import { finishOpenRouterConnect } from './core/openrouter.js';
+import Search from './components/Search.jsx';
+import { SideExtras, useNarrow } from './components/Side.jsx';
+import { loadTheme } from './theme.js';
 
 const NAV = [
   ['/', 'home', 'Home'], ['/ask', 'ask', 'Ask'], ['/library', 'library', 'My notes'],
@@ -28,6 +31,9 @@ export default function App() {
   const [user, setUser] = useState(undefined);
   const [config, setConfig] = useState(null);
   const [toast, setToast] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [look, setLook] = useState(loadTheme);
+  const narrow = useNarrow();
   const [skipped, setSkipped] = useState(() => sessionStorage.getItem('sf_skip_connect') === '1');
 
   useEffect(() => {
@@ -41,6 +47,18 @@ export default function App() {
     if (user) api.get('/config').then(c => { setConfig(c); configureSpeech(c, user.prefs); });
   }, [user?.id]);
   useEffect(() => { if (config && user) configureSpeech(config, user.prefs); }, [user?.prefs?.language]);
+  useEffect(() => {
+    const onTheme = () => setLook(loadTheme());
+    const onKey = e => {
+      const typing = /input|textarea|select/i.test(e.target.tagName) || e.target.isContentEditable;
+      if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !typing)) { e.preventDefault(); setSearching(true); }
+    };
+    const onSearch = () => setSearching(true);
+    window.addEventListener('sf-search', onSearch);
+    window.addEventListener('sf-theme', onTheme);
+    window.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('sf-search', onSearch); window.removeEventListener('sf-theme', onTheme); window.removeEventListener('keydown', onKey); };
+  }, []);
   useEffect(() => { if (toast) { const t = setTimeout(() => setToast(''), toast.length > 60 ? 6000 : 2600); return () => clearTimeout(t); } }, [toast]);
 
   if (user === undefined) return null;
@@ -48,15 +66,20 @@ export default function App() {
   if (!config) return null;
 
   return (
-    <AppCtx.Provider value={{ user, setUser, config, setConfig, notify: setToast }}>
+    <AppCtx.Provider value={{ user, setUser, config, setConfig, notify: setToast, look, narrow }}>
       <DialogProvider>
       <div className="shell">
         <nav className="nav" aria-label="Main">
           <Link to="/" className="brand"><img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />StudyForge</Link>
+          <button className="search-btn desk" onClick={() => setSearching(true)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+            Search<kbd>Ctrl K</kbd>
+          </button>
           {NAV.map(([to, icon, label]) => (
             <NavLink key={to} to={to} end={to === '/'} className="navlink"><Icon name={icon} />{label}</NavLink>
           ))}
           <div className="spacer" />
+          {!narrow && <SideExtras notify={setToast} look={look} />}
         </nav>
         <main className="main">
           {!config.aiConfigured && (
@@ -88,6 +111,7 @@ export default function App() {
         </main>
       </div>
       {!config.aiConfigured && !skipped && <Onboarding onClose={() => { sessionStorage.setItem('sf_skip_connect', '1'); setSkipped(true); }} />}
+      <Search open={searching} onClose={() => setSearching(false)} />
       {toast && <div className="toast" role="status">{toast}</div>}
       </DialogProvider>
     </AppCtx.Provider>

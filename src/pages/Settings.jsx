@@ -5,6 +5,7 @@ import { configureSpeech } from '../speech.js';
 import ConnectButton from '../components/Connect.jsx';
 import { listModels } from '../core/openrouter.js';
 import { useDialog } from '../components/Dialog.jsx';
+import { ACCENTS, FONTS, SIZES, DEFAULT_THEME, loadTheme, saveTheme } from '../theme.js';
 
 const LANGS = ['English', 'Hindi', 'Hinglish', 'Tamil', 'Bengali', 'Urdu', 'Marathi', 'Telugu', 'Gujarati', 'Kannada', 'Malayalam', 'Punjabi'];
 const CLASSES = ['6', '7', '8', '9', '10', '11', '12', 'College'];
@@ -175,12 +176,53 @@ function YourData() {
   );
 }
 
+function Look() {
+  const [t, setT] = useState(loadTheme);
+  const set = (k, v) => { const next = { ...t, [k]: v }; setT(next); saveTheme(next); };
+  const Chips = ({ k, options, label }) => (
+    <fieldset className="look-row">
+      <legend>{label}</legend>
+      <div className="lang-row">{options.map(([v, name]) => <button type="button" key={v} className="chip" aria-pressed={t[k] === v} onClick={() => set(k, v)}>{name}</button>)}</div>
+    </fieldset>
+  );
+  return (
+    <section className="sheet stack" id="look">
+      <h2>Look and feel</h2>
+      <p className="muted" style={{ margin: 0 }}>Changes show straight away and are kept in this browser.</p>
+      <Chips k="mode" label="Theme" options={[['system', 'Match my device'], ['light', 'Light'], ['dark', 'Dark']]} />
+      <fieldset className="look-row">
+        <legend>Colour</legend>
+        <div className="swatches">
+          {Object.entries(ACCENTS).map(([k, a]) => (
+            <button type="button" key={k} className="swatch" aria-pressed={t.accent === k} onClick={() => set('accent', k)} title={a.name}>
+              <i style={{ background: a.light[0] }} /><span>{a.name}</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <Chips k="size" label="Text size" options={Object.keys(SIZES).map(k => [k, k[0].toUpperCase() + k.slice(1)])} />
+      <Chips k="font" label="Reading font" options={Object.entries(FONTS).map(([k, f]) => [k, f.name])} />
+      <Chips k="paper" label="Background" options={[['plain', 'Plain'], ['grid', 'Graph paper'], ['lined', 'Ruled'], ['dots', 'Dots']]} />
+      <Chips k="motion" label="Animations" options={[['full', 'On'], ['calm', 'Off']]} />
+      <fieldset className="look-row">
+        <legend>Sidebar</legend>
+        <div className="lang-row">
+          <button type="button" className="chip" aria-pressed={t.focus} onClick={() => set('focus', !t.focus)}>Focus timer</button>
+          <button type="button" className="chip" aria-pressed={t.quote} onClick={() => set('quote', !t.quote)}>Daily quote</button>
+        </div>
+      </fieldset>
+      <div><button type="button" className="btn ghost" onClick={() => { setT(DEFAULT_THEME); saveTheme(DEFAULT_THEME); }}>Reset to default</button></div>
+    </section>
+  );
+}
+
 export default function Settings() {
-  useEffect(() => { if (location.hash === '#ai') document.getElementById('ai')?.scrollIntoView(); }, []);
+  useEffect(() => { if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView(); }, []);
   return (
     <div style={{ maxWidth: 820 }}>
       <div className="page-head"><h1>Settings</h1></div>
       <Profile />
+      <Look />
       <AiModel />
       <YourData />
       <p className="faint" style={{ marginTop: 24 }}>StudyForge is free and open-source software (AGPL-3.0). Like any AI, it can make mistakes; your textbook and teacher stay the final word.</p>

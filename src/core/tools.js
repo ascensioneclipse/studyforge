@@ -9,27 +9,27 @@ export const TOOLS = {
 
 function baseSystem(prefs = {}) {
   const lang = prefs.language && prefs.language !== 'English'
-    ? `Write all student-facing text in ${prefs.language}${prefs.language === 'Hinglish' ? ' (Hindi in Latin script mixed with English)' : ''}. Keep science and maths terms, units and formulas in English.`
+    ? `Write all student-facing text in ${prefs.language}${prefs.language === 'Hinglish' ? ' (Hindi in Latin script mixed with English)' : ''}. Keep science and maths terms, units, formulas and proper names in English.`
     : 'Write in clear, simple English.';
   const who = [prefs.cls && `Class ${prefs.cls}`, prefs.level].filter(Boolean).join(', ');
   return `You are a patient, exact tutor for Indian school students${who ? ` (${who})` : ''}. ${lang}
-Base everything on the study material given. Do not invent facts that contradict it. Write maths in LaTeX between $...$ (inline) or $$...$$ (display).`;
+Base everything on the study material given. Do not invent facts that contradict it. Keep dates, names, places and figures exactly as in the material. Write maths in LaTeX between $...$ (inline) or $$...$$ (display).`;
 }
 
 const SPECS = {
   quiz: (n = 10) => `Make a ${n}-question multiple-choice quiz that tests understanding, not just recall. Mix easy, medium and hard.
 JSON: {"title": string, "questions": [{"q": string, "options": [4 strings], "answer": index 0-3, "explanation": string}]}`,
-  flashcards: (n = 15) => `Make ${n} flashcards covering every key term, law, formula and fact. Front: a short prompt or question. Back: a crisp answer of at most 2 sentences.
+  flashcards: (n = 15) => `Make ${n} flashcards covering every key term, law, formula, date, event and fact. Front: a short prompt or question. Back: a crisp answer of at most 2 sentences.
 JSON: {"title": string, "cards": [{"front": string, "back": string}]}`,
-  summary: () => `Write revision notes: the most important ideas, definitions, formulas, and a "Common mistakes" and "Likely exam questions" section at the end. Use Markdown headings and bullet points.
+  summary: () => `Write revision notes: the most important ideas, definitions, formulas or dates and events (a short timeline where it helps), and a "Common mistakes" and "Likely exam questions" section at the end. Use Markdown headings and bullet points.
 JSON: {"title": string, "markdown": string}`,
   mindmap: () => `Make a mind map of the material: one central topic, 4–7 main branches, each with 2–5 sub-points, going at most 3 levels deep. Labels of at most 8 words.
 JSON: {"title": string, "root": {"label": string, "children": [{"label": string, "children": [...]}]}}`,
-  podcast: () => `Write a lively 6–9 minute two-host study podcast. Host A ("Asha") is the teacher, host B ("Kabir") is a curious student who asks the questions students actually have and makes a common mistake that Asha corrects. Cover every key idea, with everyday Indian examples. Speak formulas in words, not symbols. 24–40 turns.
+  podcast: () => `Write a lively 6–9 minute two-host study podcast. Host A ("Asha") is the teacher, host B ("Kabir") is a curious student who asks the questions students actually have and makes a common mistake that Asha corrects. Cover every key idea, with everyday Indian examples. Speak formulas in words, not symbols. For history, tell it as a story with causes and consequences. 24–40 turns.
 JSON: {"title": string, "turns": [{"speaker": "A" | "B", "text": string}]}`,
   video: () => `Plan an animated video lesson of 7–11 scenes. Each scene has a short title, 2–4 on-screen bullet points (at most 10 words each), a narration of 2–4 spoken sentences (formulas in words), and where it helps, a simple diagram as inline SVG (viewBox "0 0 400 240", stroke-based shapes, <text> labels, colours from #18264A #2F55C9 #C8283E #1E8A4C, no scripts, no external images). Otherwise set "svg" to "".
 JSON: {"title": string, "scenes": [{"title": string, "bullets": [string], "narration": string, "svg": string}]}`,
-  paper: (marks = 40) => `Set a board-style practice paper for about ${marks} marks with sections like a real CBSE paper: Section A multiple choice (1 mark), Section B very short answer (2 marks), Section C short answer (3 marks), Section D long answer (5 marks), and a case-based question if it fits. Include a marking scheme for each question.
+  paper: (marks = 40) => `Set a board-style practice paper for about ${marks} marks with sections like a real CBSE paper: Section A multiple choice (1 mark), Section B very short answer (2 marks), Section C short answer (3 marks), Section D long answer (5 marks), and a case-based or source-based question if it fits. For Social Science, add a map-work question that names the places to mark. Include a marking scheme for each question.
 JSON: {"title": string, "duration_min": number, "sections": [{"name": string, "instructions": string, "questions": [{"q": string, "marks": number, "type": "mcq" | "written", "options": [strings, only for mcq], "answer": string (for mcq: the correct option text), "scheme": string (the points that earn marks)}]}]}`,
   oral: (n = 6) => `Set an oral test (viva) of ${n} questions a teacher would ask out loud, from simple to deeper "why" questions. For each, list the key points a full answer must include.
 JSON: {"title": string, "questions": [{"q": string, "points": [string]}]}`,

@@ -8,6 +8,7 @@ import AddSource from '../components/AddSource.jsx';
 import { SourceList, itemProgress } from '../components/Lists.jsx';
 import { TOOL_INFO } from '../api.js';
 import Loading from '../components/Loading.jsx';
+import { SideExtras } from '../components/Side.jsx';
 
 let calendarShown = false; // the tear-off animation plays once per visit, not on every return to Home
 function Calendar({ exam, today }) {
@@ -37,7 +38,7 @@ function Calendar({ exam, today }) {
 }
 
 export default function Home() {
-  const { user } = useApp();
+  const { user, notify, look, narrow } = useApp();
   const nav = useNavigate();
   const [adding, setAdding] = useState(false);
   const { data, reload } = useLoad('/home', { poll: d => d.sources.some(s => s.status === 'processing') || d.exam?.status === 'pending' });
@@ -53,8 +54,10 @@ export default function Home() {
         <div className="row">
           <button className="btn" onClick={() => setAdding(true)}><Icon name="upload" />Add notes</button>
           <Link className="btn primary" to="/exams?new=1"><Icon name="exam" />Plan a test</Link>
+          {narrow && <button className="btn" onClick={() => window.dispatchEvent(new Event('sf-search'))} aria-label="Search">Search</button>}
         </div>
       </div>
+      {narrow && (look.focus || look.quote) && <SideExtras notify={notify} look={look} />}
 
       <div className="home-top">
         <Calendar exam={data.exam} today={data.today} />

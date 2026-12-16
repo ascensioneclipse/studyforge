@@ -120,7 +120,9 @@ export async function chapterText({ cls, subject, chapter, level }) {
   return chat([
     { role: 'system', content: 'You are an experienced Indian school teacher who knows the NCERT textbooks closely.' },
     { role: 'user', content: `Write complete study notes for the NCERT Class ${cls} ${subject} chapter "${chapter}"${level ? `, pitched for ${level}` : ''}.
-Follow the textbook's own order of sections. Cover every definition, law, formula (in LaTeX between $...$), derivation outline, important diagram (described in [brackets]), worked example and common exam question type.
+Follow the textbook's own order of sections. ${/sst|social|history|geograph|politic|civics|economics/i.test(subject)
+  ? 'Cover every key term, event with its date, person, place, cause and effect, important map item (described in [brackets]), data or table, the source boxes, and each common exam question type (including map work and source-based questions).'
+  : 'Cover every definition, law, formula (in LaTeX between $...$), derivation outline, important diagram (described in [brackets]), worked example and common exam question type.'}
 Use Markdown headings for each section. Be thorough: this is the only source the student will study from.` },
   ], { temperature: 0.3 });
 }

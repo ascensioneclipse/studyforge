@@ -5,14 +5,23 @@ export const SYLLABUS = {
   '6': {
     Science: s('The Wonderful World of Science; Diversity in the Living World; Mindful Eating: A Path to a Healthy Body; Exploring Magnets; Measurement of Length and Motion; Materials Around Us; Temperature and its Measurement; A Journey through States of Water; Methods of Separation in Everyday Life; Living Creatures: Exploring their Characteristics; Nature\'s Treasures; Beyond Earth'),
     Maths: s('Patterns in Mathematics; Lines and Angles; Number Play; Data Handling and Presentation; Prime Time; Perimeter and Area; Fractions; Playing with Constructions; Symmetry; The Other Side of Zero'),
+    'Social Science': s('Locating Places on the Earth; Oceans and Continents; Landforms and Life; Timeline and Sources of History; India, That Is Bharat; The Beginnings of Indian Civilisation; India\'s Cultural Roots; Unity in Diversity, or \'Many in the One\'; Family and Community; Grassroots Democracy – Part 1: Governance; Grassroots Democracy – Part 2: Local Government in Rural Areas; Grassroots Democracy – Part 3: Local Government in Urban Areas; The Value of Work; Economic Activities Around Us'),
   },
   '9': {
     Science: s('Matter in Our Surroundings; Is Matter Around Us Pure?; Atoms and Molecules; Structure of the Atom; The Fundamental Unit of Life; Tissues; Motion; Force and Laws of Motion; Gravitation; Work and Energy; Sound; Improvement in Food Resources'),
     Maths: s('Number Systems; Polynomials; Coordinate Geometry; Linear Equations in Two Variables; Introduction to Euclid\'s Geometry; Lines and Angles; Triangles; Quadrilaterals; Circles; Heron\'s Formula; Surface Areas and Volumes; Statistics'),
+    'SST – History': s('The French Revolution; Socialism in Europe and the Russian Revolution; Nazism and the Rise of Hitler; Forest Society and Colonialism; Pastoralists in the Modern World'),
+    'SST – Geography': s('India – Size and Location; Physical Features of India; Drainage; Climate; Natural Vegetation and Wildlife; Population'),
+    'SST – Political Science': s('What is Democracy? Why Democracy?; Constitutional Design; Electoral Politics; Working of Institutions; Democratic Rights'),
+    'SST – Economics': s('The Story of Village Palampur; People as Resource; Poverty as a Challenge; Food Security in India'),
   },
   '10': {
     Science: s('Chemical Reactions and Equations; Acids, Bases and Salts; Metals and Non-metals; Carbon and its Compounds; Life Processes; Control and Coordination; How do Organisms Reproduce?; Heredity; Light – Reflection and Refraction; The Human Eye and the Colourful World; Electricity; Magnetic Effects of Electric Current; Our Environment'),
     Maths: s('Real Numbers; Polynomials; Pair of Linear Equations in Two Variables; Quadratic Equations; Arithmetic Progressions; Triangles; Coordinate Geometry; Introduction to Trigonometry; Some Applications of Trigonometry; Circles; Areas Related to Circles; Surface Areas and Volumes; Statistics; Probability'),
+    'SST – History': s('The Rise of Nationalism in Europe; Nationalism in India; The Making of a Global World; The Age of Industrialisation; Print Culture and the Modern World'),
+    'SST – Geography': s('Resources and Development; Forest and Wildlife Resources; Water Resources; Agriculture; Minerals and Energy Resources; Manufacturing Industries; Lifelines of National Economy'),
+    'SST – Political Science': s('Power Sharing; Federalism; Gender, Religion and Caste; Political Parties; Outcomes of Democracy'),
+    'SST – Economics': s('Development; Sectors of the Indian Economy; Money and Credit; Globalisation and the Indian Economy; Consumer Rights'),
   },
   '11': {
     Physics: s('Units and Measurements; Motion in a Straight Line; Motion in a Plane; Laws of Motion; Work, Energy and Power; System of Particles and Rotational Motion; Gravitation; Mechanical Properties of Solids; Mechanical Properties of Fluids; Thermal Properties of Matter; Thermodynamics; Kinetic Theory; Oscillations; Waves'),

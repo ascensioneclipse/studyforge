@@ -12,12 +12,15 @@ leaves your computer at all.
 
 | | |
 |---|---|
-| **Add notes** | Notebook photos (handwriting is read by a vision model), PDFs (scanned ones too), YouTube links, class recordings, pasted text, or any NCERT chapter for Classes 6, 9, 10, 11 and 12 (or type any chapter or topic). |
+| **Add notes** | Notebook photos (handwriting is read by a vision model), PDFs (scanned ones too), YouTube links, class recordings, pasted text, or any NCERT chapter: Science, Maths and Social Science (History, Geography, Political Science, Economics) for Classes 6, 9 and 10, and Physics, Chemistry, Biology and Maths for Classes 11 and 12. You can also type any chapter or topic. |
 | **8 study tools** | Video lesson (narrated scenes with diagrams), podcast (two hosts), mind map, quiz, flashcards (spaced repetition), summary notes, practice paper (marked against a marking scheme), oral test (answer out loud, get feedback). Each can cover the whole chapter or one part of it. |
 | **Exam prep** | Pick the test date and chapters. You get small daily steps that move learning, then practice, then review, finishing with a full paper. Miss a day and the rest is spread over the days left. |
 | **Home** | Countdown to the next test, today's steps, study streak and what you were in the middle of. |
 | **Ask** | A tutor chat that uses your own notes, answers in any language (English, Hindi, Hinglish, Tamil, Bengali, Urdu, Marathi, Telugu…), takes photos, PDFs and YouTube links, listens to spoken questions, reads answers aloud, and turns any answer into a quiz, video, flashcards and more. |
 | **Past papers** | Photograph a test you sat; only its questions are kept (names, roll numbers and handwriting are left out, and photos are never saved). Practise it as a marked paper. Share papers with classmates as a file and import theirs. |
+| **Focus timer** | A timer in the sidebar (on Home on a phone) for 15 to 60 minute sessions with breaks. Focus minutes count towards your streak. |
+| **Quick search** | Press Ctrl+K or / to jump to any note, lesson, chat, plan or paper. |
+| **Look and feel** | Light, dark or match your device; six colours; four text sizes; reading fonts; plain, graph, ruled or dotted paper; animations on or off. A daily quote or study tip in the sidebar. |
 | **Your data** | Download a backup, restore it on another device, or delete everything. |
 
 ## Run it
