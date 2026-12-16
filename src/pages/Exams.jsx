@@ -69,6 +69,10 @@ export default function Exams() {
         <h1>Exam prep</h1>
         {!showNew && <button className="btn primary" onClick={() => setParams({ new: '1' })}><Icon name="plus" />Plan a test</button>}
       </div>
+      <Link to="/boards" className="viva-cta">
+        <span className="orb idle small"><Icon name="exam" /></span>
+        <span><b>Board exams and timetable</b><small>Countdown to your boards, your date sheet, and a day-by-day timetable for as many days as you choose.</small></span>
+      </Link>
       {showNew && <NewExam onCancel={data.exams.length ? () => setParams({}) : null} />}
       {upcoming.length > 0 && (
         <section className="section">

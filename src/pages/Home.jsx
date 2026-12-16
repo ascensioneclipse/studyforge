@@ -9,6 +9,8 @@ import { SourceList, itemProgress } from '../components/Lists.jsx';
 import { TOOL_INFO } from '../api.js';
 import Loading from '../components/Loading.jsx';
 import { SideExtras } from '../components/Side.jsx';
+import { Countdown, SlotRow } from './Boards.jsx';
+import { api } from '../api.js';
 import { useCountUp } from '../motion.jsx';
 
 let calendarShown = false; // the tear-off animation plays once per visit, not on every return to Home
@@ -58,6 +60,12 @@ export default function Home() {
           {narrow && <button className="btn" onClick={() => window.dispatchEvent(new Event('sf-search'))} aria-label="Search">Search</button>}
         </div>
       </div>
+      {data.board && !data.board.hidden && (
+        <Link to="/boards" className="board-strip">
+          <Countdown board={data.board} compact />
+          <span className="btn small">{data.todaySlots.length || data.hasTimetable ? 'Timetable' : 'Make a timetable'}</span>
+        </Link>
+      )}
       {narrow && (look.focus || look.quote) && <SideExtras notify={notify} look={look} />}
 
       <div className="home-top">
@@ -77,12 +85,18 @@ export default function Home() {
           <section className="sheet" style={{ padding: '16px 20px' }}>
             <h2 style={{ marginBottom: 4 }}>Today</h2>
             {data.exam?.status === 'pending' && <p className="waiting" style={{ padding: '10px 0' }}><span className="spinner" /> Making your plan. This takes about a minute.</p>}
+            {data.todaySlots.length > 0 && (
+              <>
+                <p className="faint">From your timetable · {data.todaySlots.filter(x => x.done).length} of {data.todaySlots.length} done</p>
+                <ul className="slots">{data.todaySlots.map(x => <SlotRow key={x.id} slot={x} cls={user.prefs.cls} onToggle={async slot => { await api.patch(`/timetable/slots/${slot.id}`, { done: !slot.done }); reload(); }} />)}</ul>
+              </>
+            )}
             {data.todaySteps.length ? (
               <>
                 <p className="faint">{left ? `${left} step${left > 1 ? 's' : ''} left, about ${left * 20} minutes.` : 'All done for today. Nice work.'}</p>
                 <ul className="steps">{data.todaySteps.map(s => <StepRow key={s.id} step={s} onChange={reload} showExam={data.exams.length > 1} />)}</ul>
               </>
-            ) : data.exam?.status !== 'pending' && (
+            ) : data.exam?.status !== 'pending' && !data.todaySlots.length && (
               <p className="muted" style={{ margin: 0 }}>{data.exam ? 'Nothing planned for today.' : 'Plan a test and your daily steps appear here.'} Or <Link to="/ask">ask a question</Link>.</p>
             )}
           </section>

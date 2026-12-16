@@ -154,7 +154,7 @@ function Voices() {
   const pct = prog && Object.values(prog).length ? Math.round(100 * Object.values(prog).reduce((a, [l]) => a + l, 0) / Object.values(prog).reduce((a, [, t]) => a + t, 0)) : null;
   const sample = 'Hi! I will read your lessons aloud. Newton\'s second law says force equals mass times acceleration.';
   const sorted = list.slice().sort((a, b) => (b.lang.startsWith('en-IN') - a.lang.startsWith('en-IN')) || a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
-  const DeviceSelect = ({ k, label }) => (
+  const deviceSelect = (k, label) => (
     <label className="field" style={{ flex: 1, minWidth: 200 }}>{label}
       <select className="input" value={v[k]} onChange={e => set(k, e.target.value)}>
         <option value="">Best match (automatic)</option>
@@ -162,7 +162,7 @@ function Voices() {
       </select>
     </label>
   );
-  const NaturalSelect = ({ k, label }) => (
+  const naturalSelect = (k, label) => (
     <label className="field" style={{ flex: 1, minWidth: 200 }}>{label}
       <select className="input" value={v[k]} onChange={e => set(k, e.target.value)}>{NATURAL_VOICES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
     </label>
@@ -181,7 +181,7 @@ function Voices() {
       {v.engine === 'device' ? (
         <>
           <p className="faint" style={{ margin: 0 }}>Free and instant. Quality depends on your device: Chrome and Edge have good “Google” and “Natural” voices; on Android, install more voices in the phone's text-to-speech settings.</p>
-          {list.length > 0 && <div className="row" style={{ alignItems: 'flex-start' }}><DeviceSelect k="deviceA" label="Main voice (teacher)" /><DeviceSelect k="deviceB" label="Second voice (podcast student)" /></div>}
+          {list.length > 0 && <div className="row" style={{ alignItems: 'flex-start' }}>{deviceSelect('deviceA', 'Main voice (teacher)')}{deviceSelect('deviceB', 'Second voice (podcast student)')}</div>}
         </>
       ) : (
         <>
@@ -190,7 +190,7 @@ function Voices() {
             : nat.failed ? <p className="error" style={{ margin: 0 }}>Could not load the voice model: {nat.failed} <button type="button" className="btn small" onClick={download}>Try again</button></p>
             : nat.loading ? <div className="stack" style={{ gap: 6 }}><div className="meter"><span style={{ width: `${pct ?? 5}%` }} /></div><span className="faint">Downloading the voice model{pct != null ? ` · ${pct}%` : '…'} You can keep studying; the device voice is used until it is ready.</span></div>
             : <div><button type="button" className="btn" onClick={download}>Download natural voices (90 MB)</button></div>}
-          <div className="row" style={{ alignItems: 'flex-start' }}><NaturalSelect k="naturalA" label="Main voice (teacher)" /><NaturalSelect k="naturalB" label="Second voice (podcast student)" /></div>
+          <div className="row" style={{ alignItems: 'flex-start' }}>{naturalSelect('naturalA', 'Main voice (teacher)')}{naturalSelect('naturalB', 'Second voice (podcast student)')}</div>
         </>
       )}
       <label className="field">Speed · {v.rate.toFixed(2).replace(/0$/, '')}×

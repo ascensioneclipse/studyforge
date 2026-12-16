@@ -7,6 +7,7 @@ import { imageToDataUrl, imagesText, pdfText, pdfPages, youtubeText, youtubeId, 
 import { TOOLS, generateTool, gradePaper, gradeOral, planSteps, vivaTurn } from './tools.js';
 import { chunk, select } from './retrieve.js';
 import { SYLLABUS, LEVELS } from './syllabus.js';
+import { buildTimetable, estimatedBoardDate, isBoardClass, daysBetween } from './timetable.js';
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const bad = msg => { throw new HttpError(400, msg); };
@@ -459,8 +460,63 @@ on('GET', '/home', async () => {
   const week = [];
   for (let i = 6; i >= 0; i--) { const d = addDays(today(), -i); week.push({ day: d, active: active.has(d) }); }
   const summaries = await Promise.all(exams.map(examSummary));
-  return { today: today(), streak: await streak(), week, exam: summaries[0] || null, exams: summaries, todaySteps, inProgress, sources };
+  const tt = await db.getSetting('timetable', null);
+  const todaySlots = tt ? tt.slots.filter(x => x.day === today()) : [];
+  return { today: today(), streak: await streak(), week, exam: summaries[0] || null, exams: summaries, todaySteps, inProgress, sources, board: await boardInfo(), todaySlots, hasTimetable: !!tt };
 });
+
+// ---------- Board exams and timetable ----------
+async function boardInfo() {
+  const prefs = await prefsOf();
+  const saved = await db.getSetting('board', {});
+  const papers = (saved.papers || []).filter(x => x.date).sort((a, b) => a.date.localeCompare(b.date));
+  const relevant = isBoardClass(prefs.cls) || !!saved.date || papers.length;
+  if (!relevant) return null;
+  const date = papers[0]?.date || saved.date || estimatedBoardDate(prefs.level, today());
+  const next = papers.find(x => x.date >= today());
+  return {
+    cls: prefs.cls, level: prefs.level || 'CBSE', date, estimated: !papers.length && !saved.date,
+    days: daysBetween(today(), date), papers, next: next ? { ...next, days: daysBetween(today(), next.date) } : null,
+    hidden: !!saved.hidden,
+  };
+}
+on('GET', '/boards', async () => {
+  const prefs = await prefsOf();
+  return { board: await boardInfo(), subjects: SYLLABUS[prefs.cls] ? Object.keys(SYLLABUS[prefs.cls]) : [], cls: prefs.cls || '', timetable: await db.getSetting('timetable', null) };
+});
+on('PUT', '/boards', async (_, b) => {
+  const cur = await db.getSetting('board', {});
+  const next = { ...cur };
+  if ('date' in b) next.date = b.date || '';
+  if ('hidden' in b) next.hidden = !!b.hidden;
+  if (Array.isArray(b.papers)) next.papers = b.papers.map(x => ({ subject: String(x.subject || '').slice(0, 80), date: String(x.date || '').slice(0, 10) })).filter(x => x.subject || x.date).slice(0, 20);
+  await db.setSetting('board', next);
+  return { board: await boardInfo() };
+});
+on('POST', '/timetable', async (_, b) => {
+  const prefs = await prefsOf();
+  const syl = SYLLABUS[prefs.cls] || {};
+  const subjects = (b.subjects || []).map(x => ({ name: String(x.name).slice(0, 60), weak: !!x.weak, chapters: Array.isArray(x.chapters) ? x.chapters.map(String) : syl[x.name] || [] })).filter(x => x.name);
+  if (!subjects.length) bad('Pick at least one subject.');
+  const days = Math.min(Math.max(Math.round(Number(b.days) || 0), 1), 365);
+  const opts = { start: b.start || today(), days, weekdayHours: Number(b.weekdayHours) || 0, weekendHours: Number(b.weekendHours) || 0, startTime: b.startTime || '17:00', slotMin: Math.min(Math.max(Number(b.slotMin) || 45, 20), 120), breakMin: Math.min(Math.max(Number(b.breakMin) ?? 10, 0), 30), restDay: Number(b.restDay ?? -1) };
+  const slots = buildTimetable({ ...opts, subjects });
+  if (!slots.length) bad('There is no study time in that plan. Add some hours per day.');
+  const tt = { created_at: new Date().toISOString(), opts, subjects: subjects.map(({ name, weak }) => ({ name, weak })), slots };
+  await db.setSetting('timetable', tt);
+  return { timetable: tt };
+});
+on('PATCH', '/timetable/slots/:id', async ({ id }, b) => {
+  const tt = await db.getSetting('timetable', null);
+  if (!tt) notFound();
+  const slot = tt.slots.find(x => x.id === id);
+  if (!slot) notFound();
+  slot.done = !!b.done;
+  await db.setSetting('timetable', tt);
+  if (slot.done) await markActive();
+  return { timetable: tt };
+});
+on('DELETE', '/timetable', async () => { await db.setSetting('timetable', null); return { ok: true }; });
 
 on('GET', '/papers', async (_, __, q) => {
   let papers = await db.all('papers');

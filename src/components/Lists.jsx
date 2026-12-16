@@ -11,7 +11,7 @@ export function SourceList({ sources }) {
         <li key={s.id}>
           <Link className="list-link" to={`/sources/${s.id}`}>
             <span className="glyph"><Icon name={KIND[s.kind]?.[0]} /></span>
-            <span className="grow"><div className="title">{s.title}</div><div className="faint">{KIND[s.kind]?.[1]} · {new Date(s.created_at).toLocaleDateString()}</div></span>
+            <span className="grow"><div className="title">{s.title}</div><div className="faint">{KIND[s.kind]?.[1]} · {new Date(s.created_at).toLocaleDateString('en-IN')}</div></span>
             <Status s={s.status} error={s.error} busyText="Reading…" />
           </Link>
         </li>

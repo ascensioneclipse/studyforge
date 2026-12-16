@@ -15,6 +15,7 @@ import Papers from './pages/Papers.jsx';
 import Paper from './pages/Paper.jsx';
 import Settings from './pages/Settings.jsx';
 import Viva from './pages/Viva.jsx';
+import Boards from './pages/Boards.jsx';
 import { DialogProvider } from './components/Dialog.jsx';
 import ConnectButton from './components/Connect.jsx';
 import Onboarding from './components/Onboarding.jsx';
@@ -129,6 +130,7 @@ export default function App() {
             <Route path="/papers/:id" element={<Paper />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/viva/:id" element={<Viva />} />
+            <Route path="/boards" element={<Boards />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
           </div>

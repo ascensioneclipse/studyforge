@@ -43,5 +43,5 @@ export function daysUntil(day, from) {
   return Math.round((b - a) / 86400000);
 }
 export function fmtDay(day, opts = { weekday: 'short', day: 'numeric', month: 'short' }) {
-  return new Date(day + 'T12:00:00').toLocaleDateString(undefined, opts);
+  return new Date(day + 'T12:00:00').toLocaleDateString('en-IN', opts);
 }

@@ -7,7 +7,7 @@ import Icon from './Icon.jsx';
 
 const PAGES = [
   ['Home', '/', 'home'], ['Ask a question', '/ask', 'ask'], ['My notes', '/library', 'library'], ['Exam prep', '/exams', 'exam'],
-  ['Past papers', '/papers', 'papers'], ['Settings', '/settings', 'settings'], ['Look and feel', '/settings#look', 'settings'],
+  ['Past papers', '/papers', 'papers'], ['Boards countdown and timetable', '/boards', 'exam'], ['Settings', '/settings', 'settings'], ['Look and feel', '/settings#look', 'settings'],
 ];
 
 async function buildIndex() {
