@@ -136,7 +136,7 @@ function YourData() {
   async function wipe() {
     if (prompt('This deletes all your notes, plans, chats, papers and settings from this browser. Type DELETE to confirm.') !== 'DELETE') return;
     await api.del('/everything');
-    location.href = '/';
+    location.href = import.meta.env.BASE_URL;
   }
   return (
     <section className="sheet stack">

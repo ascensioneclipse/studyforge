@@ -74,7 +74,7 @@ export async function youtubeText(url) {
   const id = youtubeId(url);
   if (!id) throw new Error('That does not look like a YouTube link.');
   let res;
-  try { res = await fetch(`/api/youtube?id=${id}`); } catch { res = null; }
+  try { res = await fetch(`${import.meta.env.BASE_URL}api/youtube?id=${id}`); } catch { res = null; }
   const data = res && (res.headers.get('content-type') || '').includes('json') ? await res.json() : null;
   if (!data) throw new Error('YouTube import needs the StudyForge helper (npm start). Paste the video transcript as text instead.');
   if (!res.ok) throw new Error(data.error);

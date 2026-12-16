@@ -41,7 +41,7 @@ export default function App() {
     <AppCtx.Provider value={{ user, setUser, config, setConfig, notify: setToast }}>
       <div className="shell">
         <nav className="nav" aria-label="Main">
-          <Link to="/" className="brand"><img src="/favicon.svg" alt="" />StudyForge</Link>
+          <Link to="/" className="brand"><img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />StudyForge</Link>
           {NAV.map(([to, icon, label]) => (
             <NavLink key={to} to={to} end={to === '/'} className="navlink"><Icon name={icon} />{label}</NavLink>
           ))}
