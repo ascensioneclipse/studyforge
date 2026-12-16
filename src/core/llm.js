@@ -49,6 +49,7 @@ function friendlyError(status, text) {
   let msg = '';
   try { const j = JSON.parse(text); msg = j.error?.metadata?.raw || j.error?.message || j.message || ''; } catch { msg = text; }
   msg = String(msg).slice(0, 200);
+  if (/data policy|privacy|training|guardrail/i.test(msg)) return 'OpenRouter is blocking free models for your account. Open openrouter.ai/settings/privacy, turn on the setting that allows free models (training/logging on free endpoints), then try again.';
   if (status === 429) return 'The AI model is busy right now (too many requests). Wait a minute and try again, or pick another model in Settings.';
   if (status === 401 || status === 403) return 'The AI provider did not accept your key. Connect again in Settings.';
   if (status === 402) return 'Your AI account has run out of credit. Pick a free model in Settings, or add credit with your provider.';
@@ -93,12 +94,18 @@ async function send(c, body) {
   try { return await attempt(first); } catch (e) { if (!RETRYABLE(e)) throw e; lastErr = e; busyUntil[first] = Date.now() + pause(e); }
   const others = (await freeModels(c, kind === 'vision')).filter(m => !tried.has(m) && !(busyUntil[m] > Date.now()));
   if (!tried.has(body.model) && !(busyUntil[body.model] > Date.now())) others.unshift(body.model);
-  for (const model of others.slice(0, 5)) {
+  const list = others.slice(0, 5);
+  // OpenRouter's own router for free models, as a last resort.
+  if (!tried.has('openrouter/free') && !(busyUntil['openrouter/free'] > Date.now())) list.push('openrouter/free');
+  const errors = [];
+  for (const model of list) {
     try { return await attempt(model); } catch (e) {
       if (!RETRYABLE(e)) throw e;
-      lastErr = e; busyUntil[model] = Date.now() + pause(e);
+      lastErr = e; errors.push(e); busyUntil[model] = Date.now() + pause(e);
     }
   }
+  const policy = errors.find(e => /data policy|privacy/i.test(e.raw || ''));
+  if (policy) throw new Error(policy.message);
   if (lastErr?.status === 429) throw new Error('All the free AI models are busy right now. Wait a minute and try again. For no limits, add your own key in Settings (a free Gemini or Groq key works).');
   if (lastErr?.status === 400 || lastErr?.status === 422) throw new Error('None of the free AI models could answer that right now. Try again in a minute, or pick a model in Settings.');
   throw lastErr;

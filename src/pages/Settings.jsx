@@ -170,6 +170,7 @@ function YourData() {
         <button className="btn danger" onClick={wipe}>Delete everything</button>
       </div>
       <p className="faint" style={{ margin: 0 }}>Backups include your AI key. Keep the file somewhere private.</p>
+      <p className="faint" style={{ margin: 0 }}>StudyForge version {__BUILD__}</p>
     </section>
   );
 }
