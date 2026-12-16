@@ -17,25 +17,29 @@ export async function startOpenRouterConnect() {
   location.href = `https://openrouter.ai/auth?${q}`;
 }
 
-// Picks a good free model (and a free one that can read photos), since prices and names change often.
-export async function chooseModels(key) {
+// Ranks the free models (and free ones that can read photos), since prices and names change often.
+// The ones from big, busy providers go last: their free tiers are rate-limited the most.
+export async function rankFree(key) {
   const res = await fetch(`${BASE}/models`, { headers: key ? { Authorization: `Bearer ${key}` } : {} });
   const models = (await res.json()).data || [];
-  const free = models.filter(m => Number(m.pricing?.prompt) === 0 && Number(m.pricing?.completion) === 0 && m.id !== 'openrouter/auto');
-  const PREFER = ['deepseek', 'gemini', 'llama-3.3-70b', 'llama-4', 'qwen3', 'qwen', 'gpt-oss', 'mistral', 'gemma'];
+  const free = models.filter(m => Number(m.pricing?.prompt) === 0 && Number(m.pricing?.completion) === 0 && !m.id.startsWith('openrouter/'));
+  const PREFER = ['deepseek', 'llama-3.3-70b', 'llama-4', 'qwen3', 'qwen', 'gpt-oss', 'mistral', 'glm', 'kimi', 'gemini', 'gemma'];
   const rank = m => {
     const p = PREFER.findIndex(x => m.id.toLowerCase().includes(x));
     const small = /\b(0\.5|1|1\.5|2|3|4)b\b|mini|tiny|nano/i.test(m.id) ? 1 : 0;
     return [small, p < 0 ? 99 : p, -(m.context_length || 0)];
   };
   const sort = list => list.slice().sort((a, b) => { const x = rank(a), y = rank(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; });
-  const usable = sort(free.filter(m => (m.context_length || 0) >= 16000));
-  const vision = sort(free.filter(m => (m.architecture?.input_modalities || []).includes('image')));
   return {
-    model: usable[0]?.id || 'openrouter/auto',
-    vision: vision[0]?.id || '',
-    freeCount: free.length,
+    text: sort(free.filter(m => (m.context_length || 0) >= 16000)).map(m => m.id),
+    vision: sort(free.filter(m => (m.architecture?.input_modalities || []).includes('image'))).map(m => m.id),
+    count: free.length,
   };
+}
+
+export async function chooseModels(key) {
+  const r = await rankFree(key);
+  return { model: r.text[0] || 'openrouter/auto', vision: r.vision[0] || '', freeCount: r.count };
 }
 
 // Finishes the sign-in when OpenRouter sends the student back with ?code=… . Returns a message for the page, or null.

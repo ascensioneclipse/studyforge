@@ -36,26 +36,88 @@ async function post(url, key, body) {
   }
   if (!res.ok) {
     const t = await res.text().catch(() => '');
-    throw new Error(`The AI provider answered ${res.status}: ${t.slice(0, 300)}`);
+    const err = new Error(friendlyError(res.status, t));
+    err.status = res.status;
+    err.raw = t;
+    throw err;
   }
   return res;
+}
+
+// Turns a provider's error into a sentence a student can act on.
+function friendlyError(status, text) {
+  let msg = '';
+  try { const j = JSON.parse(text); msg = j.error?.metadata?.raw || j.error?.message || j.message || ''; } catch { msg = text; }
+  msg = String(msg).slice(0, 200);
+  if (status === 429) return 'The AI model is busy right now (too many requests). Wait a minute and try again, or pick another model in Settings.';
+  if (status === 401 || status === 403) return 'The AI provider did not accept your key. Connect again in Settings.';
+  if (status === 402) return 'Your AI account has run out of credit. Pick a free model in Settings, or add credit with your provider.';
+  if (status >= 500) return 'The AI provider is having trouble right now. Try again in a minute.';
+  return `The AI provider answered ${status}${msg ? `: ${msg}` : ''}`;
+}
+
+// Free OpenRouter models are often busy. When one is, quietly try other free models.
+const isOpenRouter = url => /openrouter\.ai/.test(url);
+const isFree = id => /:free$/.test(id || '') || id === 'openrouter/free';
+const RETRYABLE = e => [404, 408, 429, 500, 502, 503, 504].includes(e.status) || (e.status === 400 && /no endpoints|not a valid model|unavailable/i.test(e.raw || ''));
+let freeList = null;      // ranked free models, fetched once per visit
+let working = {};         // the model that last worked, per kind (text / vision)
+let busyUntil = {};       // model id -> time it was rate-limited until
+async function freeModels(c, vision) {
+  if (!freeList) {
+    try {
+      const { rankFree } = await import('./openrouter.js');
+      freeList = await rankFree(c.apiKey);
+    } catch { freeList = { text: [], vision: [] }; }
+  }
+  return vision ? freeList.vision : freeList.text;
+}
+const hasImages = messages => messages.some(m => Array.isArray(m.content) && m.content.some(p => p.type === 'image_url'));
+
+async function send(c, body) {
+  const url = `${c.baseUrl}/chat/completions`;
+  if (!isOpenRouter(c.baseUrl) || !isFree(body.model)) return post(url, c.apiKey, body);
+  const kind = hasImages(body.messages) ? 'vision' : 'text';
+  const now = Date.now();
+  const first = working[kind] && working[kind] !== body.model && !(busyUntil[working[kind]] > now) ? working[kind] : body.model;
+  const tried = new Set();
+  let lastErr;
+  const attempt = async model => {
+    tried.add(model);
+    const res = await post(url, c.apiKey, { ...body, model });
+    working[kind] = model;
+    return res;
+  };
+  try { return await attempt(first); } catch (e) { if (!RETRYABLE(e)) throw e; lastErr = e; busyUntil[first] = Date.now() + 60000; }
+  const others = (await freeModels(c, kind === 'vision')).filter(m => !tried.has(m) && !(busyUntil[m] > Date.now()));
+  if (!tried.has(body.model) && !(busyUntil[body.model] > Date.now())) others.unshift(body.model);
+  for (const model of others.slice(0, 5)) {
+    try { return await attempt(model); } catch (e) {
+      if (!RETRYABLE(e)) throw e;
+      lastErr = e; busyUntil[model] = Date.now() + 60000;
+    }
+  }
+  if (lastErr?.status === 429) throw new Error('All the free AI models are busy right now. Wait a minute and try again. For no limits, add your own key in Settings (a free Gemini or Groq key works).');
+  throw lastErr;
 }
 
 export async function chat(messages, { model, temperature = 0.4, json = false, maxTokens } = {}) {
   const c = await aiConfig();
   const body = { model: model || c.model, messages, temperature };
   if (maxTokens) body.max_tokens = maxTokens;
-  if (json) body.response_format = { type: 'json_object' };
+  // Free OpenRouter models often lack JSON mode; the reply is repaired and parsed anyway.
+  if (json && !(isOpenRouter(c.baseUrl) && isFree(body.model))) body.response_format = { type: 'json_object' };
   let res;
   try {
-    res = await post(`${c.baseUrl}/chat/completions`, c.apiKey, body);
+    res = await send(c, body);
   } catch (e) {
-    if (json && /response_format|json_object| 400/.test(e.message)) {
+    if (json && e.status === 400) {
       delete body.response_format;
-      res = await post(`${c.baseUrl}/chat/completions`, c.apiKey, body);
+      res = await send(c, body);
     } else throw e;
   }
   const data = await res.json();
+  if (data.error) throw new Error(friendlyError(data.error.code || 500, JSON.stringify(data)));
   return data.choices?.[0]?.message?.content ?? '';
 }
 
@@ -143,7 +205,7 @@ export async function chatJSON(system, user, opts = {}) {
 
 export async function chatStream(messages, onToken, { model, temperature = 0.5, signal } = {}) {
   const c = await aiConfig();
-  const res = await post(`${c.baseUrl}/chat/completions`, c.apiKey, { model: model || c.model, messages, temperature, stream: true });
+  const res = await send(c, { model: model || c.model, messages, temperature, stream: true });
   if (!(res.headers.get('content-type') || '').includes('event-stream')) {
     const text = (await res.json()).choices?.[0]?.message?.content ?? '';
     onToken(text);
