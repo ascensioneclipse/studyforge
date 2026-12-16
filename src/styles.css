@@ -119,6 +119,8 @@ textarea.input { resize: vertical; min-height: 120px; line-height: 1.5; }
 .list-link:hover .title { color: var(--pen); }
 .list-link .title { font-weight: 700; }
 .list-link .grow { flex: 1; min-width: 0; }
+.list-link > svg { width: 18px; height: 18px; flex: none; color: var(--ink-3); }
+.list-link > .faint { flex: none; }
 .list-link .grow > * { overflow: hidden; text-overflow: ellipsis; }
 .empty { text-align: left; padding: 28px; border: 1.5px dashed var(--rule-strong); border-radius: var(--r-lg); color: var(--ink-2); }
 .empty h3 { color: var(--ink); }

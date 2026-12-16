@@ -1,0 +1,29 @@
+StudyForge is a free, open-source study app for Indian school students (CBSE, ICSE and state boards). There are no accounts, no ads and no tracking. Everything you make stays on your phone.
+
+<b>Study from your own notes or any NCERT chapter</b>
+Snap notebook pages, upload a PDF, paste a YouTube lesson or pick an NCERT chapter, including Science, Maths and Social Science. Then turn it into:
+<ul>
+<li>Summaries and revision notes</li>
+<li>Flashcards and quizzes</li>
+<li>Mind maps</li>
+<li>Narrated video lessons and podcasts</li>
+<li>Practice papers marked like a real exam</li>
+</ul>
+
+<b>Viva mode</b>
+A hands-free spoken viva. The examiner asks out loud, listens to your answer, reacts, and asks an easier or harder follow-up. Say "repeat", "skip" or "stop".
+
+<b>Board exam countdown and timetable</b>
+In Class 10 or 12, see how many days are left until your boards. Make a timetable for any number of days, with your own hours, session length and day off. Every chapter gets learn, revise and practice sessions, plus mock papers before the exam.
+
+<b>Also</b>
+<ul>
+<li>Ask questions about anything you are studying</li>
+<li>Plan for a test with daily steps</li>
+<li>Practise from past papers</li>
+<li>Focus timer and study streak</li>
+<li>Light and dark themes, accent colours and text sizes</li>
+</ul>
+
+<b>About the AI</b>
+The study tools use an AI model that you connect yourself, in one tap, through OpenRouter, which has free models. You can also use your own key from any OpenAI-compatible provider, or a model running on your own computer. Your notes go only to the AI you choose, and only when you use a tool. The countdown, timetable, focus timer and saved notes work without AI.

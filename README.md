@@ -31,6 +31,10 @@ Download **StudyForge.apk** from the [latest release](https://github.com/ascensi
 
 The signing key comes from the repository secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` (alias `studyforge`) when they are set. Otherwise the workflow makes a key and keeps it in the Actions cache; if that cache is ever cleared, the next APK will not install over the old one until you uninstall it, so set the secrets for a permanent key.
 
+To get automatic updates without a store, add `https://github.com/ascensioneclipse/studyforge` to [Obtainium](https://github.com/ImranR98/Obtainium). It installs each new release from GitHub.
+
+The store listing is in `fastlane/metadata/android/en-US`: the title, the descriptions, the icon and phone screenshots. F-Droid repositories such as IzzyOnDroid read it from there.
+
 ## Run it
 
 Needs Node.js 18 or newer.
