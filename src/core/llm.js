@@ -59,7 +59,7 @@ function friendlyError(status, text) {
 // Free OpenRouter models are often busy. When one is, quietly try other free models.
 const isOpenRouter = url => /openrouter\.ai/.test(url);
 const isFree = id => /:free$/.test(id || '') || id === 'openrouter/free';
-const RETRYABLE = e => [404, 408, 429, 500, 502, 503, 504].includes(e.status) || (e.status === 400 && /no endpoints|not a valid model|unavailable/i.test(e.raw || ''));
+const RETRYABLE = e => [400, 404, 408, 422, 429, 500, 502, 503, 504].includes(e.status);
 let freeList = null;      // ranked free models, fetched once per visit
 let working = {};         // the model that last worked, per kind (text / vision)
 let busyUntil = {};       // model id -> time it was rate-limited until
@@ -72,6 +72,8 @@ async function freeModels(c, vision) {
   }
   return vision ? freeList.vision : freeList.text;
 }
+// A busy model is skipped for a minute; one that can't do chat at all, for the rest of the visit.
+const pause = e => [400, 404, 422].includes(e.status) ? 864e5 : 6e4;
 const hasImages = messages => messages.some(m => Array.isArray(m.content) && m.content.some(p => p.type === 'image_url'));
 
 async function send(c, body) {
@@ -88,16 +90,17 @@ async function send(c, body) {
     working[kind] = model;
     return res;
   };
-  try { return await attempt(first); } catch (e) { if (!RETRYABLE(e)) throw e; lastErr = e; busyUntil[first] = Date.now() + 60000; }
+  try { return await attempt(first); } catch (e) { if (!RETRYABLE(e)) throw e; lastErr = e; busyUntil[first] = Date.now() + pause(e); }
   const others = (await freeModels(c, kind === 'vision')).filter(m => !tried.has(m) && !(busyUntil[m] > Date.now()));
   if (!tried.has(body.model) && !(busyUntil[body.model] > Date.now())) others.unshift(body.model);
   for (const model of others.slice(0, 5)) {
     try { return await attempt(model); } catch (e) {
       if (!RETRYABLE(e)) throw e;
-      lastErr = e; busyUntil[model] = Date.now() + 60000;
+      lastErr = e; busyUntil[model] = Date.now() + pause(e);
     }
   }
   if (lastErr?.status === 429) throw new Error('All the free AI models are busy right now. Wait a minute and try again. For no limits, add your own key in Settings (a free Gemini or Groq key works).');
+  if (lastErr?.status === 400 || lastErr?.status === 422) throw new Error('None of the free AI models could answer that right now. Try again in a minute, or pick a model in Settings.');
   throw lastErr;
 }
 

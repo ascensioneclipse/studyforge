@@ -22,7 +22,17 @@ export async function startOpenRouterConnect() {
 export async function rankFree(key) {
   const res = await fetch(`${BASE}/models`, { headers: key ? { Authorization: `Bearer ${key}` } : {} });
   const models = (await res.json()).data || [];
-  const free = models.filter(m => Number(m.pricing?.prompt) === 0 && Number(m.pricing?.completion) === 0 && !m.id.startsWith('openrouter/'));
+  // Only chat models: text in, text out. Music, image and speech models are free too, but can't answer questions.
+  const textOut = m => {
+    const out = m.architecture?.output_modalities;
+    if (Array.isArray(out)) return out.length === 1 && out[0] === 'text';
+    const mod = m.architecture?.modality;
+    return !mod || /->text$/.test(mod);
+  };
+  const textIn = m => !Array.isArray(m.architecture?.input_modalities) || m.architecture.input_modalities.includes('text');
+  const NOT_CHAT = /lyria|music|audio|tts|whisper|embed|image-gen|flux|stable-diffusion|veo|sora|imagen|rerank|guard/i;
+  const free = models.filter(m => Number(m.pricing?.prompt) === 0 && Number(m.pricing?.completion) === 0
+    && !m.id.startsWith('openrouter/') && textOut(m) && textIn(m) && !NOT_CHAT.test(m.id));
   const PREFER = ['deepseek', 'llama-3.3-70b', 'llama-4', 'qwen3', 'qwen', 'gpt-oss', 'mistral', 'glm', 'kimi', 'gemini', 'gemma'];
   const rank = m => {
     const p = PREFER.findIndex(x => m.id.toLowerCase().includes(x));
