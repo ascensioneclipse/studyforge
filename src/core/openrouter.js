@@ -2,6 +2,13 @@
 // and this browser receives an API key. No StudyForge server takes part, and no key is copied by hand.
 import { setSetting, getSetting } from './db.js';
 import { resetAiCache } from './llm.js';
+import { Capacitor } from '@capacitor/core';
+
+// In the Android app, sign-in happens in the phone's browser (Google sign-in refuses app web views).
+// OpenRouter sends the browser to the hosted site, which hands the code back to the app (see main.jsx).
+const native = Capacitor.isNativePlatform();
+export const PUBLIC_URL = import.meta.env.VITE_PUBLIC_URL || 'https://ascensioneclipse.github.io/studyforge/';
+const store = () => (native ? localStorage : sessionStorage);
 
 const BASE = 'https://openrouter.ai/api/v1';
 const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -11,10 +18,14 @@ export async function startOpenRouterConnect() {
   const verifier = randomString();
   const state = randomString();
   const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
-  sessionStorage.setItem('sf_or_pkce', JSON.stringify({ verifier, state, back: location.pathname }));
-  const callback = `${location.origin}${import.meta.env.BASE_URL}`;
-  const q = new URLSearchParams({ callback_url: callback, code_challenge: challenge, code_challenge_method: 'S256', state, key_label: 'StudyForge' });
-  location.href = `https://openrouter.ai/auth?${q}`;
+  store().setItem('sf_or_pkce', JSON.stringify({ verifier, state, back: location.pathname }));
+  const callback = native ? `${PUBLIC_URL}?app=1` : `${location.origin}${import.meta.env.BASE_URL}`;
+  const q = new URLSearchParams({ callback_url: callback, code_challenge: challenge, code_challenge_method: 'S256', state, key_label: native ? 'StudyForge Android' : 'StudyForge' });
+  const url = `https://openrouter.ai/auth?${q}`;
+  if (native) {
+    const { Browser } = await import('@capacitor/browser');
+    await Browser.open({ url });
+  } else location.href = url;
 }
 
 // Ranks the free models (and free ones that can read photos), since prices and names change often.
@@ -53,13 +64,12 @@ export async function chooseModels(key) {
 }
 
 // Finishes the sign-in when OpenRouter sends the student back with ?code=… . Returns a message for the page, or null.
-export async function finishOpenRouterConnect() {
-  const params = new URLSearchParams(location.search);
+export async function finishOpenRouterConnect(params = new URLSearchParams(location.search)) {
   const code = params.get('code');
-  const saved = JSON.parse(sessionStorage.getItem('sf_or_pkce') || 'null');
+  const saved = JSON.parse(store().getItem('sf_or_pkce') || 'null');
   if (!code || !saved) return null;
-  sessionStorage.removeItem('sf_or_pkce');
-  history.replaceState(null, '', location.pathname);
+  store().removeItem('sf_or_pkce');
+  if (location.search) history.replaceState(null, '', location.pathname);
   if (params.get('state') && params.get('state') !== saved.state) return { ok: false, text: 'That sign-in did not match. Try connecting again.' };
   const res = await fetch(`${BASE}/auth/keys`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },

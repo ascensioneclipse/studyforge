@@ -19,6 +19,7 @@ import { DialogProvider } from './components/Dialog.jsx';
 import ConnectButton from './components/Connect.jsx';
 import Onboarding from './components/Onboarding.jsx';
 import { finishOpenRouterConnect } from './core/openrouter.js';
+import { Capacitor } from '@capacitor/core';
 import Search from './components/Search.jsx';
 import { SideExtras, useNarrow } from './components/Side.jsx';
 import { loadTheme } from './theme.js';
@@ -43,6 +44,24 @@ export default function App() {
       .then(msg => { if (msg) setToast(msg.text); })
       .catch(e => setToast(`Could not finish connecting: ${e.message}`))
       .finally(() => api.get('/me').then(d => setUser(d.user)).catch(e => setUser({ error: e.message })));
+    // Android app: the browser sign-in returns through a studyforge:// link.
+    if (!Capacitor.isNativePlatform()) return;
+    let handle;
+    const finish = async url => {
+      if (!url?.startsWith('studyforge://')) return;
+      const { Browser } = await import('@capacitor/browser');
+      Browser.close().catch(() => {});
+      try {
+        const msg = await finishOpenRouterConnect(new URL(url.replace('studyforge://', 'https://x/')).searchParams);
+        if (msg) { setToast(msg.text); setConfig(await api.get('/config')); }
+      } catch (e) { setToast(`Could not finish connecting: ${e.message}`); }
+    };
+    import('@capacitor/app').then(async ({ App: CapApp }) => {
+      handle = await CapApp.addListener('appUrlOpen', e => finish(e.url));
+      const launch = await CapApp.getLaunchUrl();
+      if (launch?.url) finish(launch.url);
+    });
+    return () => handle?.remove();
   }, []);
   useEffect(() => {
     if (user) api.get('/config').then(c => { setConfig(c); configureSpeech(c, user.prefs); });

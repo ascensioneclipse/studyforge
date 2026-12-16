@@ -1,6 +1,12 @@
 // Speech out: your AI provider's voice model if you set one in Settings, otherwise the browser's own voices.
 // Speech in: the browser's speech recognition where it exists, otherwise a recording sent to your speech-to-text model.
 import { tts, stt } from './core/llm.js';
+import { Capacitor } from '@capacitor/core';
+import { TextToSpeech } from '@capacitor-community/text-to-speech';
+import { SpeechRecognition as NativeRec } from '@capacitor-community/speech-recognition';
+
+// In the Android app the WebView has no speech APIs, so the phone's own voice and recogniser are used.
+const native = Capacitor.isNativePlatform();
 
 let serverTTS = false;
 let serverSTT = false;
@@ -65,7 +71,8 @@ function pickVoice(which) {
 let current = null;
 export function stopSpeaking() {
   if (current) { current.cancelled = true; current.audio?.pause(); current.finish?.(); current = null; }
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  if (native) TextToSpeech.stop().catch(() => {});
+  else if ('speechSynthesis' in window) speechSynthesis.cancel();
 }
 
 /**
@@ -96,7 +103,21 @@ export async function speak(text, { voice = 'A', rate = 1, onProgress } = {}) {
       // Provider voice failed: fall back to the browser voice for this line.
     }
   }
+  if (native) return nativeSpeak(clean, voice, rate, job, onProgress);
   return browserSpeak(clean, voice, rate, job, onProgress);
+}
+
+async function nativeSpeak(text, voice, rate, job, onProgress) {
+  const parts = sentences(text);
+  const total = parts.reduce((a, p) => a + p.length, 0);
+  let said = 0;
+  for (const part of parts) {
+    if (job.cancelled) return;
+    onProgress?.(said / total);
+    try { await TextToSpeech.speak({ text: part, lang, rate, pitch: voice === 'B' ? 0.9 : 1.05, queueStrategy: 0 }); } catch { return; }
+    said += part.length;
+  }
+  onProgress?.(1);
 }
 
 // Warms the cache for a line that is about to be spoken, so there is no gap before it.
@@ -135,11 +156,12 @@ function browserSpeak(text, voice, rate, job, onProgress) {
 }
 
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-export const liveListening = () => !!Recognition && !serverSTT;
-export const canListen = () => !!Recognition || (serverSTT && !!navigator.mediaDevices && 'MediaRecorder' in window);
+export const liveListening = () => (native || !!Recognition) && !serverSTT;
+export const canListen = () => native || !!Recognition || (serverSTT && !!navigator.mediaDevices && 'MediaRecorder' in window);
 
 // Starts listening. onText gets the running transcript; returns a stop() that resolves to the final text.
 export function listen(onText, language = lang) {
+  if (native && !serverSTT) return nativeListen(onText, language);
   if (Recognition && !serverSTT) {
     const r = new Recognition();
     r.lang = language; r.interimResults = true; r.continuous = true;
@@ -183,5 +205,38 @@ export function listen(onText, language = lang) {
       };
       rec.stop();
     })),
+  };
+}
+
+// Android's recogniser stops after each pause; keep restarting it and add up the pieces until stop().
+function nativeListen(onText, language) {
+  let finalText = '', partial = '', stopping = false, handles = [];
+  const flush = () => { if (partial) { finalText = `${finalText} ${partial}`.trim(); partial = ''; } };
+  const begin = () => NativeRec.start({ language, partialResults: true, popup: false, maxResults: 1 }).catch(() => {});
+  const ready = (async () => {
+    try {
+      const p = await NativeRec.requestPermissions();
+      if (p.speechRecognition !== 'granted') { stopping = true; onText('Microphone blocked. Allow it in the phone settings for StudyForge, or type instead.'); return; }
+    } catch {}
+    handles.push(await NativeRec.addListener('partialResults', d => {
+      partial = d.matches?.[0] || '';
+      onText(`${finalText} ${partial}`.trim());
+    }));
+    handles.push(await NativeRec.addListener('listeningState', d => {
+      if (d.status !== 'stopped') return;
+      flush();
+      if (!stopping) setTimeout(() => !stopping && begin(), 150);
+    }));
+    begin();
+  })();
+  return {
+    stop: async () => {
+      stopping = true;
+      await ready;
+      await NativeRec.stop().catch(() => {});
+      flush();
+      for (const h of handles) h.remove?.();
+      return finalText.trim();
+    },
   };
 }

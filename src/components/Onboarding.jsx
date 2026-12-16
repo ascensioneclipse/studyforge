@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApp } from '../ctx.js';
 import ConnectButton from './Connect.jsx';
+import { Capacitor } from '@capacitor/core';
 
 // The first thing a new student sees: connect an AI, in one click.
 export default function Onboarding({ onClose }) {
@@ -36,7 +37,7 @@ export default function Onboarding({ onClose }) {
             <ConnectButton className="btn primary onboard-cta">Connect a free AI in one click</ConnectButton>
             <p className="faint" style={{ margin: '10px 0 0' }}>Google sign-in works. No key to copy. Your notes stay in this browser and are only sent to the model to make your lessons.</p>
             <div className="onboard-alt">
-              <button className="btn ghost" onClick={() => setMode('local')}>Run a model on this computer (most private)</button>
+              {!Capacitor.isNativePlatform() && <button className="btn ghost" onClick={() => setMode('local')}>Run a model on this computer (most private)</button>}
               <Link className="btn ghost" to="/settings#ai" onClick={onClose}>I have an API key</Link>
             </div>
           </>

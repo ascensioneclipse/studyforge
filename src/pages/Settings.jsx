@@ -5,6 +5,7 @@ import { configureSpeech } from '../speech.js';
 import ConnectButton from '../components/Connect.jsx';
 import { listModels } from '../core/openrouter.js';
 import { useDialog } from '../components/Dialog.jsx';
+import { Capacitor } from '@capacitor/core';
 import { ACCENTS, FONTS, SIZES, DEFAULT_THEME, loadTheme, saveTheme } from '../theme.js';
 
 const LANGS = ['English', 'Hindi', 'Hinglish', 'Tamil', 'Bengali', 'Urdu', 'Marathi', 'Telugu', 'Gujarati', 'Kannada', 'Malayalam', 'Punjabi'];
@@ -130,6 +131,22 @@ function AiModel() {
   );
 }
 
+const APK = 'https://github.com/ascensioneclipse/studyforge/releases/latest/download/StudyForge.apk';
+function AndroidApp() {
+  if (Capacitor.isNativePlatform()) return null;
+  return (
+    <section className="sheet stack">
+      <h2>Android app</h2>
+      <p className="muted" style={{ margin: 0 }}>The same StudyForge as an app for your phone, with the phone's own voice and microphone for the viva. Your data in the app is separate from this browser: move it with a backup.</p>
+      <div className="row">
+        <a className="btn primary" href={APK}>Download for Android</a>
+        <a className="btn ghost" href="https://github.com/ascensioneclipse/studyforge/releases/latest">All versions</a>
+      </div>
+      <p className="faint" style={{ margin: 0 }}>Android asks you to allow installing apps from your browser the first time. The app is not on the Play Store.</p>
+    </section>
+  );
+}
+
 function YourData() {
   const { notify } = useApp();
   const dialog = useDialog();
@@ -224,6 +241,7 @@ export default function Settings() {
       <Profile />
       <Look />
       <AiModel />
+      <AndroidApp />
       <YourData />
       <p className="faint" style={{ marginTop: 24 }}>StudyForge is free and open-source software (AGPL-3.0). Like any AI, it can make mistakes; your textbook and teacher stay the final word.</p>
     </div>

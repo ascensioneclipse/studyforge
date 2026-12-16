@@ -24,6 +24,12 @@ leaves your computer at all.
 | **Look and feel** | Light, dark or match your device; six colours; four text sizes; reading fonts; plain, graph, ruled or dotted paper; animations on or off. A daily quote or study tip in the sidebar. |
 | **Your data** | Download a backup, restore it on another device, or delete everything. |
 
+## Android app
+
+Download **StudyForge.apk** from the [latest release](https://github.com/ascensioneclipse/studyforge/releases/latest) and open it on your phone (Android 8 or newer). Android asks you to allow installs from your browser or files app the first time. The app uses the phone's own voice and speech recognition, so the viva works hands-free. Each push to `main` builds a new signed APK with GitHub Actions (`.github/workflows/android.yml`).
+
+The signing key comes from the repository secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` (alias `studyforge`) when they are set. Otherwise the workflow makes a key and keeps it in the Actions cache; if that cache is ever cleared, the next APK will not install over the old one until you uninstall it, so set the secrets for a permanent key.
+
 ## Run it
 
 Needs Node.js 18 or newer.

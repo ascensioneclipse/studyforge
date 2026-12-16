@@ -411,3 +411,5 @@ kbd { margin-left: auto; font: 700 .72rem var(--body); color: var(--ink-3); bord
   .viva-controls { position: sticky; bottom: 84px; }
   .viva-controls .btn.big { flex: 1 1 100%; }
 }
+
+.bounce { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; }

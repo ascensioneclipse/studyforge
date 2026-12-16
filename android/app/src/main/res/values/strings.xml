@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">StudyForge</string>
+    <string name="title_activity_main">StudyForge</string>
+    <string name="package_name">io.github.ascensioneclipse.studyforge</string>
+    <string name="custom_url_scheme">io.github.ascensioneclipse.studyforge</string>
+</resources>
