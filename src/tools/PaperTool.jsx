@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import Md from '../components/Md.jsx';
 import { useDialog } from '../components/Dialog.jsx';
+import { Score } from '../motion.jsx';
 
 export default function PaperTool({ item, data, progress, setItem }) {
   const dialog = useDialog();
@@ -52,7 +53,7 @@ export default function PaperTool({ item, data, progress, setItem }) {
       {result ? (
         <div className="sheet">
           <div className="row" style={{ gap: 18 }}>
-            <span className="score redpen">{result.total}/{result.max}</span>
+            <Score value={result.total} max={result.max} />
             <div><b>{Math.round((result.total / result.max) * 100)}%</b><div className="faint">Marked against the marking scheme. Feedback is under each answer.</div></div>
           </div>
           <button className="btn" style={{ marginTop: 14 }} onClick={retake}>Write it again</button>

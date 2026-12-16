@@ -7,6 +7,7 @@ import { useApp, useLoad } from '../ctx.js';
 import Icon from '../components/Icon.jsx';
 import Loading from '../components/Loading.jsx';
 import { speak, stopSpeaking, listen, canListen, liveListening } from '../speech.js';
+import { Score } from '../motion.jsx';
 
 const LANG = { English: 'en-IN', Hindi: 'hi-IN', Hinglish: 'en-IN', Tamil: 'ta-IN', Bengali: 'bn-IN', Urdu: 'ur-IN', Marathi: 'mr-IN', Telugu: 'te-IN', Gujarati: 'gu-IN', Kannada: 'kn-IN', Malayalam: 'ml-IN', Punjabi: 'pa-IN' };
 const SILENCE_MS = 2600;
@@ -29,6 +30,8 @@ export default function Viva() {
   const [log, setLog] = useState([]);        // [{q, a, score, feedback}]
   const [closing, setClosing] = useState('');
   const [error, setError] = useState('');
+  const [talking, setTalking] = useState(false);
+  const talkTimer = useRef(null);
   const run = useRef(0), rec = useRef(null), silence = useRef(null), heardRef = useRef(''), logRef = useRef([]), qRef = useRef(''), wake = useRef(null);
   const auto = liveListening();
   const lang = LANG[user.prefs?.language] || 'en-IN';
@@ -61,6 +64,7 @@ export default function Viva() {
     rec.current = listen(t => {
       if (token !== run.current) return;
       heardRef.current = t; setHeard(t);
+      setTalking(true); clearTimeout(talkTimer.current); talkTimer.current = setTimeout(() => setTalking(false), 700);
       if (!auto) return;
       clearTimeout(silence.current);
       if (t.trim()) silence.current = setTimeout(() => answer(null, token), SILENCE_MS);
@@ -161,7 +165,7 @@ export default function Viva() {
   if (phase === 'done') return (
     <div className="viva">
       <div className="viva-card">
-        <span className="score redpen">{score}/{marked.length * 5}</span>
+        <Score value={score} max={marked.length * 5} />
         <h1>Viva finished</h1>
         {closing && <p>{closing}</p>}
         <div className="row" style={{ justifyContent: 'center' }}>
@@ -188,9 +192,11 @@ export default function Viva() {
         <button className="btn small ghost" onClick={end}>End</button>
       </div>
       <div className="viva-card">
-        <div className={`orb ${phase}`} aria-hidden="true"><Icon name={phase === 'listening' ? 'mic' : phase === 'thinking' ? 'refresh' : 'speaker'} /></div>
+        <div className={`orb ${phase} ${phase === 'listening' && !talking ? 'quiet' : ''}`} aria-hidden="true">
+          {phase === 'speaking' || phase === 'listening' ? <span className="voice-bars"><i /><i /><i /><i /><i /></span> : <Icon name={phase === 'thinking' ? 'refresh' : 'pause'} />}
+        </div>
         <p className="viva-status" role="status">{status}</p>
-        <p className="viva-q">{phase === 'speaking' ? said : question || ' '}</p>
+        <p className="viva-q" key={question}>{phase === 'speaking' ? said : question || ' '}</p>
         {phase === 'listening' && (
           <>
             <p className="viva-heard">{heard || (canListen() ? '…' : '')}</p>

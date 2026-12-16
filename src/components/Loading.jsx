@@ -14,9 +14,13 @@ export function Making({ title, hint }) {
   const stage = secs < 4 ? 'Reading your notes' : secs < 25 ? title : secs < 60 ? 'Checking it over' : 'Still going. Bigger tools and local models can take a couple of minutes';
   return (
     <div className="making" role="status">
-      <div className="making-bar"><span /></div>
+      <svg className="making-pen" viewBox="0 0 220 56" aria-hidden="true">
+        <path className="rule" d="M6 44H214" />
+        <path className="ink" pathLength="1" d="M10 36c10-22 18-22 20-4s8 14 14-6 12-16 16 2 6 16 14-2 14-12 18 4 8 12 16-6 10-14 18 0 6 12 14-4 12-10 18 2 8 8 16-4" />
+      </svg>
       <b>{stage}…</b>
-      <div className="faint">{secs}s · {hint || 'You can leave this page. It keeps going while StudyForge is open.'}</div>
+      <div className="making-lines" aria-hidden="true"><i /><i /><i /></div>
+      <div className="faint" style={{ marginTop: 10 }}>{secs}s · {hint || 'You can leave this page. It keeps going while StudyForge is open.'}</div>
     </div>
   );
 }

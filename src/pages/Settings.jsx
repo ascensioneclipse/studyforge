@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useApp } from '../ctx.js';
-import { configureSpeech } from '../speech.js';
+import { configureSpeech, speak, stopSpeaking, voicePrefs, saveVoicePrefs, deviceVoices } from '../speech.js';
+import { NATURAL_VOICES, naturalState, loadNatural, onNaturalProgress } from '../core/natural.js';
 import ConnectButton from '../components/Connect.jsx';
 import { listModels } from '../core/openrouter.js';
 import { useDialog } from '../components/Dialog.jsx';
 import { Capacitor } from '@capacitor/core';
 import { ACCENTS, FONTS, SIZES, DEFAULT_THEME, loadTheme, saveTheme } from '../theme.js';
+import { withReveal } from '../motion.jsx';
 
 const LANGS = ['English', 'Hindi', 'Hinglish', 'Tamil', 'Bengali', 'Urdu', 'Marathi', 'Telugu', 'Gujarati', 'Kannada', 'Malayalam', 'Punjabi'];
 const CLASSES = ['6', '7', '8', '9', '10', '11', '12', 'College'];
@@ -131,6 +133,77 @@ function AiModel() {
   );
 }
 
+function Voices() {
+  const { user } = useApp();
+  const [v, setV] = useState(voicePrefs);
+  const [list, setList] = useState(deviceVoices);
+  const [nat, setNat] = useState(naturalState);
+  const [prog, setProg] = useState(null);
+  const english = !user.prefs?.language || ['English', 'Hinglish'].includes(user.prefs.language);
+  useEffect(() => {
+    const refresh = () => setList(deviceVoices());
+    window.speechSynthesis?.addEventListener?.('voiceschanged', refresh);
+    const off = onNaturalProgress(p => {
+      if (p.total) setProg(f => ({ ...f, [p.file]: [p.loaded, p.total] }));
+      if (p.done || p.error) { setNat(naturalState()); setProg(null); }
+    });
+    return () => { window.speechSynthesis?.removeEventListener?.('voiceschanged', refresh); off(); stopSpeaking(); };
+  }, []);
+  const set = (k, val) => { const next = { ...v, [k]: val }; setV(next); saveVoicePrefs(next); if (k === 'engine' && val === 'natural') setNat({ ...naturalState(), loading: true }); };
+  const download = () => { setNat({ ...naturalState(), loading: true }); loadNatural().catch(() => {}).finally(() => setNat(naturalState())); };
+  const pct = prog && Object.values(prog).length ? Math.round(100 * Object.values(prog).reduce((a, [l]) => a + l, 0) / Object.values(prog).reduce((a, [, t]) => a + t, 0)) : null;
+  const sample = 'Hi! I will read your lessons aloud. Newton\'s second law says force equals mass times acceleration.';
+  const sorted = list.slice().sort((a, b) => (b.lang.startsWith('en-IN') - a.lang.startsWith('en-IN')) || a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
+  const DeviceSelect = ({ k, label }) => (
+    <label className="field" style={{ flex: 1, minWidth: 200 }}>{label}
+      <select className="input" value={v[k]} onChange={e => set(k, e.target.value)}>
+        <option value="">Best match (automatic)</option>
+        {sorted.map(x => <option key={x.name} value={x.name}>{x.name} · {x.lang}</option>)}
+      </select>
+    </label>
+  );
+  const NaturalSelect = ({ k, label }) => (
+    <label className="field" style={{ flex: 1, minWidth: 200 }}>{label}
+      <select className="input" value={v[k]} onChange={e => set(k, e.target.value)}>{NATURAL_VOICES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
+    </label>
+  );
+  return (
+    <section className="sheet stack" id="voices">
+      <h2>Voices</h2>
+      <p className="muted" style={{ margin: 0 }}>Used for read-aloud, podcasts, video lessons and the viva.</p>
+      <fieldset className="look-row">
+        <legend>Voice</legend>
+        <div className="lang-row">
+          <button type="button" className="chip" aria-pressed={v.engine === 'device'} onClick={() => set('engine', 'device')}>This device's voices</button>
+          <button type="button" className="chip" aria-pressed={v.engine === 'natural'} onClick={() => set('engine', 'natural')}>Natural voices (English)</button>
+        </div>
+      </fieldset>
+      {v.engine === 'device' ? (
+        <>
+          <p className="faint" style={{ margin: 0 }}>Free and instant. Quality depends on your device: Chrome and Edge have good “Google” and “Natural” voices; on Android, install more voices in the phone's text-to-speech settings.</p>
+          {list.length > 0 && <div className="row" style={{ alignItems: 'flex-start' }}><DeviceSelect k="deviceA" label="Main voice (teacher)" /><DeviceSelect k="deviceB" label="Second voice (podcast student)" /></div>}
+        </>
+      ) : (
+        <>
+          <p className="faint" style={{ margin: 0 }}>Very human-sounding voices made on this device by an open model (Kokoro). It downloads once (about 90 MB), then works offline and nothing you study leaves the device. English only: other languages keep using the device's voice.{!english && ' Your lesson language is not English, so you will mostly hear the device voice.'}</p>
+          {nat.ready ? <p className="note" style={{ margin: 0 }}>Natural voices are ready.</p>
+            : nat.failed ? <p className="error" style={{ margin: 0 }}>Could not load the voice model: {nat.failed} <button type="button" className="btn small" onClick={download}>Try again</button></p>
+            : nat.loading ? <div className="stack" style={{ gap: 6 }}><div className="meter"><span style={{ width: `${pct ?? 5}%` }} /></div><span className="faint">Downloading the voice model{pct != null ? ` · ${pct}%` : '…'} You can keep studying; the device voice is used until it is ready.</span></div>
+            : <div><button type="button" className="btn" onClick={download}>Download natural voices (90 MB)</button></div>}
+          <div className="row" style={{ alignItems: 'flex-start' }}><NaturalSelect k="naturalA" label="Main voice (teacher)" /><NaturalSelect k="naturalB" label="Second voice (podcast student)" /></div>
+        </>
+      )}
+      <label className="field">Speed · {v.rate.toFixed(2).replace(/0$/, '')}×
+        <input type="range" min="0.7" max="1.6" step="0.05" value={v.rate} onChange={e => set('rate', Number(e.target.value))} />
+      </label>
+      <div className="row">
+        <button type="button" className="btn" onClick={() => speak(sample)}>Hear the main voice</button>
+        <button type="button" className="btn ghost" onClick={() => speak('And this is how I sound as the student in podcasts.', { voice: 'B' })}>Hear the second voice</button>
+      </div>
+    </section>
+  );
+}
+
 const APK = 'https://github.com/ascensioneclipse/studyforge/releases/latest/download/StudyForge.apk';
 function AndroidApp() {
   if (Capacitor.isNativePlatform()) return null;
@@ -195,11 +268,11 @@ function YourData() {
 
 function Look() {
   const [t, setT] = useState(loadTheme);
-  const set = (k, v) => { const next = { ...t, [k]: v }; setT(next); saveTheme(next); };
+  const set = (k, v, e) => { const next = { ...t, [k]: v }; setT(next); withReveal(e, () => saveTheme(next)); };
   const Chips = ({ k, options, label }) => (
     <fieldset className="look-row">
       <legend>{label}</legend>
-      <div className="lang-row">{options.map(([v, name]) => <button type="button" key={v} className="chip" aria-pressed={t[k] === v} onClick={() => set(k, v)}>{name}</button>)}</div>
+      <div className="lang-row">{options.map(([v, name]) => <button type="button" key={v} className="chip" aria-pressed={t[k] === v} onClick={e => set(k, v, e)}>{name}</button>)}</div>
     </fieldset>
   );
   return (
@@ -211,7 +284,7 @@ function Look() {
         <legend>Colour</legend>
         <div className="swatches">
           {Object.entries(ACCENTS).map(([k, a]) => (
-            <button type="button" key={k} className="swatch" aria-pressed={t.accent === k} onClick={() => set('accent', k)} title={a.name}>
+            <button type="button" key={k} className="swatch" aria-pressed={t.accent === k} onClick={e => set('accent', k, e)} title={a.name}>
               <i style={{ background: a.light[0] }} /><span>{a.name}</span>
             </button>
           ))}
@@ -240,6 +313,7 @@ export default function Settings() {
       <div className="page-head"><h1>Settings</h1></div>
       <Profile />
       <Look />
+      <Voices />
       <AiModel />
       <AndroidApp />
       <YourData />

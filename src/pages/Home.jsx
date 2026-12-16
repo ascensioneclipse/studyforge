@@ -9,6 +9,7 @@ import { SourceList, itemProgress } from '../components/Lists.jsx';
 import { TOOL_INFO } from '../api.js';
 import Loading from '../components/Loading.jsx';
 import { SideExtras } from '../components/Side.jsx';
+import { useCountUp } from '../motion.jsx';
 
 let calendarShown = false; // the tear-off animation plays once per visit, not on every return to Home
 function Calendar({ exam, today }) {
@@ -64,12 +65,12 @@ export default function Home() {
         <div className="stack" style={{ gap: 24 }}>
           <div className="row" style={{ gap: 24, alignItems: 'flex-end' }}>
             <div>
-              <div className="streak-n">{data.streak}</div>
+              <div className="streak-n"><Count n={data.streak} />{data.streak > 0 && <span className="streak-flame" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22c4 0 7-3 7-7 0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-3 2-5 5-5 8 0 4 3 7 7 7z" stroke="var(--red)" strokeWidth="1.8" /></svg></span>}</div>
               <div className="muted">day streak</div>
             </div>
             <div className="week" aria-label="Days you studied this week">
-              {data.week.map(d => (
-                <div key={d.day} className={d.active ? 'on' : ''}><i />{fmtDay(d.day, { weekday: 'narrow' })}</div>
+              {data.week.map((d, k) => (
+                <div key={d.day} className={d.active ? 'on' : ''}><i style={{ animationDelay: `${k * 70}ms` }} />{fmtDay(d.day, { weekday: 'narrow' })}</div>
               ))}
             </div>
           </div>
@@ -117,3 +118,5 @@ export default function Home() {
     </>
   );
 }
+
+function Count({ n }) { return useCountUp(n, 700); }

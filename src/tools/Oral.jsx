@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useApp } from '../ctx.js';
 import Icon from '../components/Icon.jsx';
 import { speak, stopSpeaking, listen, canListen } from '../speech.js';
+import { Score } from '../motion.jsx';
 
 const LANG = { English: 'en-IN', Hindi: 'hi-IN', Hinglish: 'en-IN' };
 export default function Oral({ item, data, progress, setItem }) {
@@ -45,7 +46,7 @@ export default function Oral({ item, data, progress, setItem }) {
     return (
       <div className="reader stack">
         <div className="sheet">
-          <div className="row" style={{ gap: 18 }}><span className="score redpen">{total}/{qs.length * 5}</span><b>Viva finished</b></div>
+          <div className="row" style={{ gap: 18 }}><Score value={total} max={qs.length * 5} /><b>Viva finished</b></div>
           <button className="btn" style={{ marginTop: 14 }} onClick={restart}>Take it again</button>
         </div>
         {qs.map((q, k) => answers[k] && (

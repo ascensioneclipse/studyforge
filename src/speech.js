@@ -5,6 +5,14 @@ import { Capacitor } from '@capacitor/core';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import { SpeechRecognition as NativeRec } from '@capacitor-community/speech-recognition';
 
+import { naturalAudio, naturalState, loadNatural } from './core/natural.js';
+
+// The student's voice choices, kept in this browser.
+export const DEFAULT_VOICE = { engine: 'device', deviceA: '', deviceB: '', naturalA: 'af_heart', naturalB: 'am_michael', rate: 1 };
+export function voicePrefs() { try { return { ...DEFAULT_VOICE, ...JSON.parse(localStorage.getItem('sf_voice') || '{}') }; } catch { return { ...DEFAULT_VOICE }; } }
+export function saveVoicePrefs(v) { localStorage.setItem('sf_voice', JSON.stringify(v)); if (v.engine === 'natural') loadNatural().catch(() => {}); }
+const useNatural = () => voicePrefs().engine === 'natural' && lang.startsWith('en');
+
 // In the Android app the WebView has no speech APIs, so the phone's own voice and recogniser are used.
 const native = Capacitor.isNativePlatform();
 
@@ -15,7 +23,10 @@ const LANG = { Hindi: 'hi-IN', Tamil: 'ta-IN', Bengali: 'bn-IN', Urdu: 'ur-IN', 
 export function configureSpeech(cfg, prefs) {
   serverTTS = !!cfg.serverTTS; serverSTT = !!cfg.serverSTT;
   if (prefs) lang = LANG[prefs.language] || 'en-IN';
+  // Warm up the natural voice in the background so it is ready when needed.
+  if (useNatural() && !serverTTS) loadNatural().catch(() => {});
 }
+export const deviceVoices = () => { loadVoices(); return voices.slice(); };
 
 // Turns LaTeX and symbols into words a voice can say.
 const GREEK = 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi pi rho sigma tau phi chi psi omega'.split(' ');
@@ -55,6 +66,8 @@ if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.addEventListene
 const QUALITY = /natural|neural|online|google|premium|enhanced|siri/i;
 function pickVoice(which) {
   if (!voices.length) loadVoices();
+  const chosen = voicePrefs()[which === 'B' ? 'deviceB' : 'deviceA'];
+  if (chosen) { const v = voices.find(x => x.name === chosen); if (v) return v; }
   const base = lang.split('-')[0];
   const exact = voices.filter(v => v.lang.replace('_', '-') === lang);
   const sameLang = voices.filter(v => v.lang.startsWith(base));
@@ -81,6 +94,7 @@ export function stopSpeaking() {
  */
 export async function speak(text, { voice = 'A', rate = 1, onProgress } = {}) {
   stopSpeaking();
+  rate *= voicePrefs().rate || 1;
   const job = { cancelled: false };
   current = job;
   const clean = speakable(text);
@@ -103,6 +117,10 @@ export async function speak(text, { voice = 'A', rate = 1, onProgress } = {}) {
       // Provider voice failed: fall back to the browser voice for this line.
     }
   }
+  if (useNatural() && naturalState().ready) {
+    try { return await naturalSpeak(clean, voice, rate, job, onProgress); }
+    catch { if (job.cancelled) return; /* fall back to the device voice */ }
+  }
   if (native) return nativeSpeak(clean, voice, rate, job, onProgress);
   return browserSpeak(clean, voice, rate, job, onProgress);
 }
@@ -123,6 +141,37 @@ async function nativeSpeak(text, voice, rate, job, onProgress) {
 // Warms the cache for a line that is about to be spoken, so there is no gap before it.
 export function prefetch(text, voice = 'A') {
   if (serverTTS) tts(speakable(text), voice).catch(() => {});
+  else if (useNatural() && naturalState().ready) {
+    const first = sentences(speakable(text))[0];
+    const p = voicePrefs();
+    if (first) naturalAudio(first, voice === 'B' ? p.naturalB : p.naturalA).catch(() => {});
+  }
+}
+
+// Plays the natural voice sentence by sentence, making the next one while the current one plays.
+async function naturalSpeak(text, voice, rate, job, onProgress) {
+  const p = voicePrefs();
+  const id = voice === 'B' ? p.naturalB : p.naturalA;
+  const parts = sentences(text);
+  const total = parts.reduce((a, x) => a + x.length, 0);
+  let said = 0;
+  for (let i = 0; i < parts.length; i++) {
+    if (job.cancelled) return;
+    const blob = await naturalAudio(parts[i], id);
+    if (parts[i + 1]) naturalAudio(parts[i + 1], id).catch(() => {});
+    if (job.cancelled) return;
+    const start = said / total, span = parts[i].length / total;
+    await new Promise(resolve => {
+      const audio = new Audio(URL.createObjectURL(blob));
+      audio.playbackRate = rate;
+      job.audio = audio; job.finish = resolve;
+      audio.ontimeupdate = () => audio.duration && onProgress?.(start + span * (audio.currentTime / audio.duration));
+      audio.onended = audio.onerror = () => { URL.revokeObjectURL(audio.src); resolve(); };
+      audio.play().catch(() => resolve());
+    });
+    said += parts[i].length;
+  }
+  onProgress?.(1);
 }
 
 function browserSpeak(text, voice, rate, job, onProgress) {

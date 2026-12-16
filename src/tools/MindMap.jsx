@@ -53,9 +53,9 @@ export default function MindMap({ data, progress, save }) {
       </div>
       <div className="mindmap">
         <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`Mind map of ${data.root.label}`}>
-          {edges.map(e => <path key={e.key} className="mm-edge" d={`M${e.x1},${e.y1} C${e.x1 + 40},${e.y1} ${e.x2 - 40},${e.y2} ${e.x2},${e.y2}`} />)}
+          {edges.map(e => <path key={e.key} className="mm-edge" pathLength="1" d={`M${e.x1},${e.y1} C${e.x1 + 40},${e.y1} ${e.x2 - 40},${e.y2} ${e.x2},${e.y2}`} />)}
           {nodes.map(n => (
-            <g key={n.path} className={`mm-node ${n.depth === 0 ? 'root' : n.depth === 1 ? 'l1' : ''} ${n.folded ? 'collapsed' : ''}`} transform={`translate(${n.x},${n.y - NODE_H / 2})`}
+            <g key={n.path} style={{ animationDelay: `${n.depth * 120}ms` }} className={`mm-node ${n.depth === 0 ? 'root' : n.depth === 1 ? 'l1' : ''} ${n.folded ? 'collapsed' : ''}`} transform={`translate(${n.x},${n.y - NODE_H / 2})`}
               onClick={() => n.hasKids && toggle(n.path)} tabIndex={n.hasKids ? 0 : -1} onKeyDown={e => e.key === 'Enter' && n.hasKids && toggle(n.path)}>
               <title>{n.full}</title>
               <rect width={width(n.label)} height={NODE_H} rx={n.depth === 0 ? 17 : 8} />

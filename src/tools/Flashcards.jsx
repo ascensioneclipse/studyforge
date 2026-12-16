@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Md from '../components/Md.jsx';
 import { speak, stopSpeaking } from '../speech.js';
 import Icon from '../components/Icon.jsx';
+import { motionOn } from '../motion.jsx';
 
 // Leitner boxes: a card you knew moves up a box and comes back less often; one you missed goes back to box 0.
 export default function Flashcards({ data, progress, save }) {
@@ -14,6 +15,7 @@ export default function Flashcards({ data, progress, save }) {
     return order.sort((a, b) => (box[a] || 0) - (box[b] || 0) || a - b);
   }, [round]);
   const [pos, setPos] = useState(0);
+  const [leaving, setLeaving] = useState('');
   const idx = queue[pos];
   const mastered = cards.filter((_, i) => (box[i] || 0) >= 2).length;
 
@@ -29,7 +31,12 @@ export default function Flashcards({ data, progress, save }) {
   });
 
   function rate(knew) {
+    if (leaving) return;
     stopSpeaking();
+    if (motionOn()) { setLeaving(knew ? 'right' : 'left'); setTimeout(() => { setLeaving(''); apply(knew); }, 280); }
+    else apply(knew);
+  }
+  function apply(knew) {
     const nb = { ...box, [idx]: knew ? (box[idx] || 0) + 1 : 0 };
     setBox(nb);
     setFlipped(false);
@@ -56,10 +63,12 @@ export default function Flashcards({ data, progress, save }) {
         <div className="meter" style={{ width: 160 }}><span style={{ width: `${(mastered / cards.length) * 100}%` }} /></div>
       </div>
       <div className="flash-wrap">
+        <div key={`${round}-${pos}`} className={leaving ? `leave-${leaving}` : 'deal'}>
         <button className={`flash ${flipped ? 'flipped' : ''}`} onClick={() => setFlipped(!flipped)} aria-label={flipped ? 'Show question' : 'Show answer'}>
           <div className="front"><small>Question</small><Md>{card.front}</Md></div>
           <div className="back"><small>Answer</small><Md>{card.back}</Md></div>
         </button>
+        </div>
       </div>
       {flipped ? (
         <div className="row">

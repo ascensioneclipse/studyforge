@@ -413,3 +413,103 @@ kbd { margin-left: auto; font: 700 .72rem var(--body); color: var(--ink-3); bord
 }
 
 .bounce { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; }
+
+/* ---------- Motion ---------- */
+/* Pages arrive like a sheet slid onto the desk. */
+.page-enter > * > * { animation: page-in .38s cubic-bezier(.2,.8,.25,1) backwards; }
+.page-enter > * > *:nth-child(2) { animation-delay: .04s; }
+.page-enter > * > *:nth-child(3) { animation-delay: .08s; }
+.page-enter > * > *:nth-child(4) { animation-delay: .12s; }
+.page-enter > * > *:nth-child(n+5) { animation-delay: .16s; }
+@keyframes page-in { from { opacity: 0; transform: translateY(14px); } }
+
+/* Buttons press like keys. */
+.btn { transition: transform .12s ease, box-shadow .18s ease, border-color .15s ease, background-color .15s ease, filter .15s ease; }
+.btn:active:not(:disabled) { transform: translateY(1px) scale(.97); }
+.btn.primary { box-shadow: 0 2px 0 color-mix(in srgb, var(--pen) 55%, #000); }
+.btn.primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 0 color-mix(in srgb, var(--pen) 55%, #000), 0 8px 18px -8px var(--pen); }
+.btn.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 0 0 color-mix(in srgb, var(--pen) 55%, #000); }
+.chip, .swatch { transition: transform .12s ease, background-color .2s ease, border-color .2s ease, color .2s ease; }
+.chip:active, .swatch:active { transform: scale(.94); }
+.chip[aria-pressed="true"], .swatch[aria-pressed="true"] { animation: pop .3s cubic-bezier(.3,1.6,.5,1); }
+
+/* Nav */
+.nav a.navlink { transition: background-color .2s ease, color .2s ease, box-shadow .25s ease; }
+.nav a.navlink svg { transition: transform .25s cubic-bezier(.3,1.6,.5,1); }
+.nav a.navlink:hover svg { transform: rotate(-8deg) scale(1.12); }
+.nav a.navlink.active svg { animation: pop .4s cubic-bezier(.3,1.6,.5,1); color: var(--pen); }
+
+/* Cards and list rows lift a little under the pointer. */
+.list-link, .sheet a.card, .item-card, .tool-card { transition: transform .18s ease, box-shadow .18s ease, background-color .15s ease; }
+.list-link:hover { transform: translateX(3px); }
+
+/* Quiz: the right answer pops, a wrong one shakes, each question slides in. */
+.q-enter { animation: q-in .35s cubic-bezier(.2,.8,.25,1) backwards; }
+@keyframes q-in { from { opacity: 0; transform: translateX(26px); } }
+.option { transition: transform .15s ease, border-color .15s ease, background-color .25s ease; }
+.option:hover:not(:disabled) { transform: translateX(4px); }
+.option.right { animation: pop .38s cubic-bezier(.3,1.6,.5,1); }
+.option.wrong { animation: shake .42s ease; }
+.option.right .letter, .option.wrong .letter { animation: pop .38s cubic-bezier(.3,1.6,.5,1); }
+.meter span { transition: width .5s cubic-bezier(.2,.8,.25,1); }
+@keyframes pop { 0% { transform: scale(.9); } 55% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-8px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
+.pop-in { display: inline-block; animation: score-in .6s cubic-bezier(.3,1.5,.5,1) backwards; }
+@keyframes score-in { from { opacity: 0; transform: scale(.4) rotate(-8deg); } }
+
+/* Flashcards: a new card is dealt in; rated cards fly off to the side you chose. */
+.flash-wrap > .deal { animation: deal .38s cubic-bezier(.2,.8,.25,1) backwards; }
+@keyframes deal { from { opacity: 0; transform: translateY(24px) rotate(2deg) scale(.96); } }
+.flash-wrap > .leave-left { animation: fly-left .3s ease-in both; }
+.flash-wrap > .leave-right { animation: fly-right .3s ease-in both; }
+@keyframes fly-left { to { opacity: 0; transform: translateX(-120%) rotate(-12deg); } }
+@keyframes fly-right { to { opacity: 0; transform: translateX(120%) rotate(12deg); } }
+.flash { transition: transform .6s cubic-bezier(.3,1.3,.4,1); }
+.flash:hover:not(.flipped) { transform: rotateY(-6deg) rotateX(3deg); }
+
+/* Home: streak dots pop in, the flame flickers. */
+.week i { transition: transform .2s ease; }
+.week .on i { animation: dot-in .45s cubic-bezier(.3,1.6,.5,1) backwards; }
+@keyframes dot-in { from { transform: scale(0); } }
+.streak-flame { display: inline-block; width: 30px; height: 30px; color: var(--red); vertical-align: -4px; margin-left: 4px; transform-origin: 50% 90%; animation: flicker 1.6s ease-in-out infinite; }
+.streak-flame svg { width: 100%; height: 100%; fill: var(--mark); }
+@keyframes flicker { 0%, 100% { transform: rotate(-3deg) scaleY(1); } 30% { transform: rotate(3deg) scaleY(1.08); } 60% { transform: rotate(-1deg) scaleY(.95); } }
+
+/* Making: a pen writes a line while the AI works. */
+.making-pen { width: 220px; height: 56px; display: block; margin: 0 auto 6px; }
+.making-pen path.ink { fill: none; stroke: var(--pen); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: write 2.4s cubic-bezier(.5,.1,.4,.9) infinite; }
+.making-pen path.rule { fill: none; stroke: var(--rule-strong); stroke-width: 1.5; }
+@keyframes write { 0% { stroke-dashoffset: 1; opacity: 1; } 70% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+.making-lines { display: grid; gap: 8px; width: min(320px, 80%); margin: 14px auto 0; }
+.making-lines i { display: block; height: 9px; border-radius: 5px; background: linear-gradient(90deg, var(--rule) 0%, var(--pen-soft) 40%, var(--rule) 80%); background-size: 300% 100%; animation: shimmer 1.6s linear infinite; }
+.making-lines i:nth-child(2) { width: 86%; animation-delay: .15s; }
+.making-lines i:nth-child(3) { width: 62%; animation-delay: .3s; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -200% 0; } }
+
+/* Mind map grows from the middle. */
+.mm-node { animation: fade .4s ease backwards; }
+.mm-edge { stroke-dasharray: 1; animation: draw .6s cubic-bezier(.3,.7,.3,1) both; }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+/* Viva: the orb shows a voice. */
+.voice-bars { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 5px; }
+.voice-bars i { width: 6px; height: 18px; border-radius: 3px; background: currentColor; animation: bar 1s ease-in-out infinite; }
+.voice-bars i:nth-child(2) { animation-delay: -.2s; } .voice-bars i:nth-child(3) { animation-delay: -.45s; }
+.voice-bars i:nth-child(4) { animation-delay: -.7s; } .voice-bars i:nth-child(5) { animation-delay: -.9s; }
+.orb.listening .voice-bars i { animation-duration: .7s; }
+.orb.listening.quiet .voice-bars i { animation-play-state: paused; transform: scaleY(.35); }
+@keyframes bar { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1.7); } }
+.orb.speaking::before, .orb.listening::before { content: ''; position: absolute; inset: -18px; border-radius: 50%; border: 2px solid currentColor; opacity: 0; animation: ring 2s ease-out infinite; }
+@keyframes ring { from { transform: scale(.85); opacity: .5; } to { transform: scale(1.35); opacity: 0; } }
+.viva-q { animation: q-in .4s cubic-bezier(.2,.8,.25,1) backwards; }
+
+/* Toasts bounce up. */
+.toast { animation: toast-in .45s cubic-bezier(.3,1.5,.5,1) both; }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 24px) scale(.92); } }
+
+/* Focus timer progress glides; the time ticks. */
+.focus.running .focus-time { animation: tick 1s steps(1) infinite; }
+@keyframes tick { 50% { opacity: .82; } }
+
+/* Theme change: the new look spreads out from the click (see withReveal). */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }

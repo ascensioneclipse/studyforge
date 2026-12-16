@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import Md from '../components/Md.jsx';
+import { Score } from '../motion.jsx';
+import { confetti } from '../motion.jsx';
 
 const L = 'ABCDEFGH';
 export default function Quiz({ data, progress, save }) {
@@ -10,8 +12,9 @@ export default function Quiz({ data, progress, save }) {
   const q = qs[i];
   const picked = answers[i];
 
-  function pick(o) {
+  function pick(o, e) {
     if (picked !== undefined) return;
+    if (o === q.answer && e) confetti({ x: e.clientX / innerWidth, y: e.clientY / innerHeight, count: 26 });
     const next = { ...answers, [i]: o };
     setAnswers(next);
     save({ answers: next, index: i, fraction: Object.keys(next).length / qs.length });
@@ -34,7 +37,7 @@ export default function Quiz({ data, progress, save }) {
       <div className="reader stack">
         <div className="sheet">
           <div className="row" style={{ gap: 18 }}>
-            <span className="score redpen">{score}/{qs.length}</span>
+            <Score value={score} max={qs.length} />
             <div><b>{pct >= 80 ? 'Strong. You know this.' : pct >= 50 ? 'Getting there. Review the ones you missed.' : 'Worth another go after a quick revision.'}</b>
               {progress.best != null && <div className="faint">Best: {progress.best}/{qs.length} · Attempts: {progress.attempts || 1}</div>}</div>
           </div>
@@ -61,16 +64,18 @@ export default function Quiz({ data, progress, save }) {
         <span className="q-count">Question {i + 1} of {qs.length}</span>
         <div className="meter" style={{ width: 160 }}><span style={{ width: `${(i / qs.length) * 100}%` }} /></div>
       </div>
+      <div className="q-enter" key={i}>
       <Md className="question">{q.q}</Md>
       <div className="options" role="group" aria-label="Choices">
         {q.options.map((o, k) => {
           const cls = picked === undefined ? '' : k === q.answer ? 'right' : k === picked ? 'wrong' : '';
           return (
-            <button key={k} className={`option ${cls}`} onClick={() => pick(k)} disabled={picked !== undefined}>
+            <button key={k} className={`option ${cls}`} onClick={e => pick(k, e)} disabled={picked !== undefined}>
               <span className="letter">{L[k]}</span><Md inline>{o}</Md>
             </button>
           );
         })}
+      </div>
       </div>
       {picked !== undefined && (
         <>

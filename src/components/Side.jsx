@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getSetting, setSetting, today, markActive } from '../core/db.js';
 import Icon from './Icon.jsx';
+import { confetti } from '../motion.jsx';
 
 const QUOTES = [
   ['Arise, awake, and stop not till the goal is reached.', 'Swami Vivekananda'],
@@ -93,6 +94,7 @@ export function FocusTimer({ notify }) {
         setDone(m);
       })();
       notify?.(`Focus session done: ${t.len} minutes. Take a 5 minute break.`);
+      confetti({ x: 0.12, y: 0.8, count: 70 });
       save(fresh(5, 'break'));
     } else {
       notify?.('Break over. Ready for another session?');
@@ -106,7 +108,7 @@ export function FocusTimer({ notify }) {
   const pct = 100 - (left / (t.len * 60)) * 100;
 
   return (
-    <section className={`side-card focus ${t.kind}`} aria-label="Focus timer">
+    <section className={`side-card focus ${t.kind} ${running ? 'running' : ''}`} aria-label="Focus timer">
       <div className="focus-top">
         <b>{t.kind === 'focus' ? 'Focus' : 'Break'}</b>
         {!running && t.kind === 'focus' && t.left === t.len * 60 && (

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Routes, Route, NavLink, Link, Navigate } from 'react-router-dom';
+import { Routes, Route, NavLink, Link, Navigate, useLocation } from 'react-router-dom';
 import { api } from './api.js';
 import { AppCtx } from './ctx.js';
 import { configureSpeech } from './speech.js';
@@ -36,6 +36,7 @@ export default function App() {
   const [searching, setSearching] = useState(false);
   const [look, setLook] = useState(loadTheme);
   const narrow = useNarrow();
+  const section = useLocation().pathname.split('/')[1];
   const [skipped, setSkipped] = useState(() => sessionStorage.getItem('sf_skip_connect') === '1');
 
   useEffect(() => {
@@ -114,6 +115,7 @@ export default function App() {
               </div>
             </div>
           )}
+          <div className="page-enter" key={section}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/ask" element={<Ask />} />
@@ -129,6 +131,7 @@ export default function App() {
             <Route path="/viva/:id" element={<Viva />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
+          </div>
         </main>
       </div>
       {!config.aiConfigured && !skipped && <Onboarding onClose={() => { sessionStorage.setItem('sf_skip_connect', '1'); setSkipped(true); }} />}
