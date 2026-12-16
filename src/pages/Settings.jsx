@@ -1,0 +1,170 @@
+import { useEffect, useRef, useState } from 'react';
+import { api } from '../api.js';
+import { useApp } from '../ctx.js';
+import { configureSpeech } from '../speech.js';
+
+const LANGS = ['English', 'Hindi', 'Hinglish', 'Tamil', 'Bengali', 'Urdu', 'Marathi', 'Telugu', 'Gujarati', 'Kannada', 'Malayalam', 'Punjabi'];
+const CLASSES = ['6', '7', '8', '9', '10', '11', '12', 'College'];
+const PRESETS = [
+  { name: 'Ollama (on this computer)', private: true, v: { llm_base_url: 'http://localhost:11434/v1', llm_model: 'llama3.1', vision_model: 'llama3.2-vision' } },
+  { name: 'LM Studio (on this computer)', private: true, v: { llm_base_url: 'http://localhost:1234/v1', llm_model: '', vision_model: '' } },
+  { name: 'OpenAI', v: { llm_base_url: 'https://api.openai.com/v1', llm_model: 'gpt-4o-mini', vision_model: 'gpt-4o-mini', tts_model: 'gpt-4o-mini-tts', stt_model: 'whisper-1' } },
+  { name: 'OpenRouter', v: { llm_base_url: 'https://openrouter.ai/api/v1', llm_model: 'meta-llama/llama-3.3-70b-instruct', vision_model: 'google/gemini-2.0-flash-001' } },
+  { name: 'Groq', v: { llm_base_url: 'https://api.groq.com/openai/v1', llm_model: 'llama-3.3-70b-versatile', vision_model: 'meta-llama/llama-4-scout-17b-16e-instruct', stt_model: 'whisper-large-v3' } },
+  { name: 'Google Gemini', v: { llm_base_url: 'https://generativelanguage.googleapis.com/v1beta/openai', llm_model: 'gemini-2.0-flash', vision_model: 'gemini-2.0-flash' } },
+];
+
+function Profile() {
+  const { user, setUser, config, notify } = useApp();
+  const [f, setF] = useState({ name: user.name, ...user.prefs });
+  const set = k => e => setF({ ...f, [k]: e.target.value });
+  async function save(e) {
+    e.preventDefault();
+    const { name, ...prefs } = f;
+    setUser((await api.put('/me', { name, prefs })).user);
+    notify('Saved');
+  }
+  return (
+    <form className="sheet stack" onSubmit={save}>
+      <h2>About you</h2>
+      <p className="muted" style={{ margin: 0 }}>Everything is pitched at your class and exam, in the language you pick.</p>
+      <div className="row" style={{ alignItems: 'flex-start' }}>
+        <label className="field" style={{ flex: 2, minWidth: 180 }}>Name<input className="input" value={f.name || ''} onChange={set('name')} /></label>
+        <label className="field" style={{ flex: 1, minWidth: 110 }}>Class<select className="input" value={f.cls} onChange={set('cls')}>{CLASSES.map(c => <option key={c}>{c}</option>)}</select></label>
+        <label className="field" style={{ flex: 1, minWidth: 150 }}>Board or exam<select className="input" value={f.level} onChange={set('level')}>{config.levels.map(l => <option key={l}>{l}</option>)}</select></label>
+      </div>
+      <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+        <legend style={{ fontWeight: 700, marginBottom: 8 }}>Language for lessons <small className="faint">(science terms stay in English)</small></legend>
+        <div className="lang-row">{LANGS.map(l => <button type="button" key={l} className="chip" aria-pressed={f.language === l} onClick={() => setF({ ...f, language: l })}>{l}</button>)}</div>
+      </fieldset>
+      <div><button className="btn primary">Save</button></div>
+    </form>
+  );
+}
+
+function AiModel() {
+  const { setConfig, notify } = useApp();
+  const [v, setV] = useState(null);
+  const [test, setTest] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [showKey, setShowKey] = useState(false);
+  useEffect(() => { api.get('/ai').then(d => setV(d.values)); }, []);
+  if (!v) return null;
+  const set = k => e => setV({ ...v, [k]: e.target.value });
+  const local = /\/\/(localhost|127\.0\.0\.1)/.test(v.llm_base_url);
+  async function save(e) {
+    e?.preventDefault();
+    await api.put('/ai', v);
+    const c = await api.get('/config');
+    setConfig(c); configureSpeech(c);
+    notify('Saved');
+  }
+  async function check() {
+    setBusy(true); setTest(null);
+    await api.put('/ai', v);
+    try { const d = await api.post('/ai/test'); setTest({ ok: true, msg: `Connected. The model replied “${d.reply}”.` }); const c = await api.get('/config'); setConfig(c); configureSpeech(c); }
+    catch (e) { setTest({ ok: false, msg: e.message }); }
+    setBusy(false);
+  }
+  return (
+    <form className="sheet stack" id="ai" onSubmit={save}>
+      <h2>AI model</h2>
+      <p className="muted" style={{ margin: 0 }}>StudyForge works with any OpenAI-compatible model. Your key is saved only in this browser and sent only to the provider you choose.</p>
+      <div className="lang-row">{PRESETS.map(p => <button type="button" key={p.name} className="chip" onClick={() => setV({ ...v, ...p.v })}>{p.name}</button>)}</div>
+      <div className={local ? 'note' : 'note'} style={{ background: local ? 'var(--green-soft)' : 'var(--pen-soft)' }}>
+        {local
+          ? <>Fully private: your notes never leave this computer. Start Ollama so this page may talk to it: <code>OLLAMA_ORIGINS=* ollama serve</code>, then <code>ollama pull {v.llm_model || 'llama3.1'}</code>.</>
+          : <>Your notes are sent to this provider to make your lessons. Nothing goes anywhere else. For complete privacy, run a model on this computer with Ollama.</>}
+      </div>
+      <label className="field">Address (base URL)<input className="input" value={v.llm_base_url} onChange={set('llm_base_url')} /></label>
+      <label className="field">API key <small>Leave empty for Ollama and LM Studio.</small>
+        <div className="row" style={{ flexWrap: 'nowrap' }}>
+          <input className="input" type={showKey ? 'text' : 'password'} value={v.llm_api_key} onChange={set('llm_api_key')} autoComplete="off" />
+          <button type="button" className="btn small" onClick={() => setShowKey(!showKey)}>{showKey ? 'Hide' : 'Show'}</button>
+        </div>
+      </label>
+      <div className="row" style={{ alignItems: 'flex-start' }}>
+        <label className="field" style={{ flex: 1, minWidth: 200 }}>Model<input className="input" value={v.llm_model} onChange={set('llm_model')} /></label>
+        <label className="field" style={{ flex: 1, minWidth: 200 }}>Model for photos <small>Reads notebook pages. Empty uses the main model.</small><input className="input" value={v.vision_model} onChange={set('vision_model')} /></label>
+      </div>
+      <details>
+        <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Voices and recordings (optional)</summary>
+        <div className="stack" style={{ marginTop: 12 }}>
+          <p className="faint" style={{ margin: 0 }}>Without these, podcasts and read-aloud use your browser's own voices, and spoken answers use the browser's speech recognition. Add a speech-to-text model to turn class recordings into notes.</p>
+          <div className="row" style={{ alignItems: 'flex-start' }}>
+            <label className="field" style={{ flex: 1, minWidth: 180 }}>Voice model<input className="input" value={v.tts_model} onChange={set('tts_model')} placeholder="gpt-4o-mini-tts" /></label>
+            <label className="field" style={{ flex: 1, minWidth: 120 }}>Teacher's voice<input className="input" value={v.tts_voice_a} onChange={set('tts_voice_a')} /></label>
+            <label className="field" style={{ flex: 1, minWidth: 120 }}>Student's voice<input className="input" value={v.tts_voice_b} onChange={set('tts_voice_b')} /></label>
+          </div>
+          <label className="field">Speech-to-text model<input className="input" value={v.stt_model} onChange={set('stt_model')} placeholder="whisper-1" /></label>
+          <div className="row" style={{ alignItems: 'flex-start' }}>
+            <label className="field" style={{ flex: 1, minWidth: 220 }}>Different address for voice <small>Only if voice comes from another provider.</small><input className="input" value={v.audio_base_url} onChange={set('audio_base_url')} /></label>
+            <label className="field" style={{ flex: 1, minWidth: 220 }}>Its API key<input className="input" type="password" value={v.audio_api_key} onChange={set('audio_api_key')} autoComplete="off" /></label>
+          </div>
+        </div>
+      </details>
+      {test && <p className={test.ok ? 'note' : 'error'} style={test.ok ? { background: 'var(--green-soft)' } : undefined}>{test.msg}</p>}
+      <div className="row">
+        <button className="btn primary">Save</button>
+        <button type="button" className="btn" onClick={check} disabled={busy}>{busy ? 'Checking…' : 'Save and test'}</button>
+      </div>
+    </form>
+  );
+}
+
+function YourData() {
+  const { notify } = useApp();
+  const [usage, setUsage] = useState('');
+  const [persisted, setPersisted] = useState(null);
+  const fileRef = useRef();
+  useEffect(() => {
+    navigator.storage?.estimate?.().then(e => setUsage(`${(e.usage / 1048576).toFixed(1)} MB used`));
+    navigator.storage?.persisted?.().then(setPersisted);
+  }, []);
+  async function backup() {
+    const dump = await api.get('/backup');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(dump)], { type: 'application/json' }));
+    a.download = `studyforge-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+  }
+  async function restore(file) {
+    if (!confirm('Replace everything in this browser with the backup?')) return;
+    try { await api.post('/backup', JSON.parse(await file.text())); location.reload(); }
+    catch (e) { alert(e.message.includes('JSON') ? 'That file is not a StudyForge backup.' : e.message); }
+  }
+  async function wipe() {
+    if (prompt('This deletes all your notes, plans, chats, papers and settings from this browser. Type DELETE to confirm.') !== 'DELETE') return;
+    await api.del('/everything');
+    location.href = '/';
+  }
+  return (
+    <section className="sheet stack">
+      <h2>Your data</h2>
+      <p className="muted" style={{ margin: 0 }}>Everything you add or make is stored only in this browser on this device{usage ? ` (${usage})` : ''}. There are no accounts and no StudyForge servers. Clearing your browser's site data deletes it, so save a backup now and then.</p>
+      {persisted === false && navigator.storage?.persist && (
+        <p className="note" style={{ margin: 0 }}>Your browser may clear this data when space runs low. <button className="btn small" onClick={async () => { const ok = await navigator.storage.persist(); setPersisted(ok); notify(ok ? 'Storage kept safe' : 'The browser did not allow it'); }}>Keep my data safe</button></p>
+      )}
+      <div className="row">
+        <button className="btn" onClick={backup}>Download a backup</button>
+        <button className="btn" onClick={() => fileRef.current.click()}>Restore a backup</button>
+        <input ref={fileRef} type="file" hidden accept="application/json,.json" onChange={e => e.target.files[0] && restore(e.target.files[0])} />
+        <button className="btn danger" onClick={wipe}>Delete everything</button>
+      </div>
+      <p className="faint" style={{ margin: 0 }}>Backups include your AI key. Keep the file somewhere private.</p>
+    </section>
+  );
+}
+
+export default function Settings() {
+  useEffect(() => { if (location.hash === '#ai') document.getElementById('ai')?.scrollIntoView(); }, []);
+  return (
+    <div style={{ maxWidth: 820 }}>
+      <div className="page-head"><h1>Settings</h1></div>
+      <Profile />
+      <AiModel />
+      <YourData />
+      <p className="faint" style={{ marginTop: 24 }}>StudyForge is free and open-source software (AGPL-3.0). Like any AI, it can make mistakes; your textbook and teacher stay the final word.</p>
+    </div>
+  );
+}

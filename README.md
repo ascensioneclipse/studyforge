@@ -1,1 +1,75 @@
-# studyforge
+# StudyForge
+
+A free and open-source AI study companion for school students (CBSE, ICSE/ISC, state boards, JEE, NEET, college).
+Add your notes, or pick an NCERT chapter, and turn them into eight study tools. Tell it your test date and it plans
+about 20 minutes of study for every day until then, ending with a board-style practice paper.
+
+**No accounts and no server-side data.** Everything you add or make is stored in your own browser (IndexedDB).
+The only thing that ever sees your notes is the AI model you connect. Run one locally with Ollama and nothing
+leaves your computer at all.
+
+## What it does
+
+| | |
+|---|---|
+| **Add notes** | Notebook photos (handwriting is read by a vision model), PDFs (scanned ones too), YouTube links, class recordings, pasted text, or any NCERT chapter for Classes 6, 9, 10, 11 and 12 (or type any chapter or topic). |
+| **8 study tools** | Video lesson (narrated scenes with diagrams), podcast (two hosts), mind map, quiz, flashcards (spaced repetition), summary notes, practice paper (marked against a marking scheme), oral test (answer out loud, get feedback). Each can cover the whole chapter or one part of it. |
+| **Exam prep** | Pick the test date and chapters. You get small daily steps that move learning, then practice, then review, finishing with a full paper. Miss a day and the rest is spread over the days left. |
+| **Home** | Countdown to the next test, today's steps, study streak and what you were in the middle of. |
+| **Ask** | A tutor chat that uses your own notes, answers in any language (English, Hindi, Hinglish, Tamil, Bengali, Urdu, Marathi, Telugu…), takes photos, PDFs and YouTube links, listens to spoken questions, reads answers aloud, and turns any answer into a quiz, video, flashcards and more. |
+| **Past papers** | Photograph a test you sat; only its questions are kept (names, roll numbers and handwriting are left out, and photos are never saved). Practise it as a marked paper. Share papers with classmates as a file and import theirs. |
+| **Your data** | Download a backup, restore it on another device, or delete everything. |
+
+## Run it
+
+Needs Node.js 18 or newer.
+
+```bash
+npm install
+```
+
+```bash
+npm run build
+```
+
+```bash
+npm start
+```
+
+Open http://localhost:3000, go to **Settings → AI model**, choose a provider and save.
+
+`npm start` runs a tiny helper that serves the app and fetches YouTube captions (browsers can't fetch them directly).
+It stores nothing. You can also put the `dist/` folder on any static host (GitHub Pages, Netlify…); then everything
+except YouTube import works, and you can paste the video transcript instead.
+
+For development with hot reload: `npm run dev` and open the address Vite prints.
+
+## Choosing an AI model
+
+StudyForge talks to any OpenAI-compatible API, straight from your browser. Your key is saved only in your browser.
+
+| Provider | Private? | Notes |
+|---|---|---|
+| **Ollama** (on your computer) | Fully private | Start it with `OLLAMA_ORIGINS=* ollama serve`, then `ollama pull llama3.1` and, for reading photos, `ollama pull llama3.2-vision`. |
+| **LM Studio** (on your computer) | Fully private | Turn on the local server and enable CORS. |
+| OpenAI, OpenRouter, Groq, Google Gemini | Your notes go to that provider | Paste an API key. Presets are in Settings. |
+
+Optional extras in **Settings → Voices and recordings**:
+
+- **Voice model** (for example OpenAI `gpt-4o-mini-tts`) gives podcasts and read-aloud natural voices. Without it, your browser's own voices are used.
+- **Speech-to-text model** (for example `whisper-1`, or Groq's `whisper-large-v3`) turns class recordings into notes. Spoken answers in oral tests and Ask use the browser's speech recognition when it exists (Chrome, Edge), and this model otherwise.
+
+Small local models sometimes return broken JSON for the bigger tools (video, practice paper). If that happens,
+press **Make again** or use a larger model.
+
+## How it is built
+
+- `src/core/` is the whole "backend", running in the browser: IndexedDB storage (`db.js`), the AI client (`llm.js`),
+  reading notes (`ingest.js`, using pdf.js and Web Audio), the study tools and marking (`tools.js`), keyword
+  retrieval for the chat (`retrieve.js`), the NCERT syllabus (`syllabus.js`) and an API-shaped router (`local.js`).
+- `src/pages/` and `src/tools/` are the React screens.
+- `server/index.js` is the optional, stateless helper described above.
+
+## Licence
+
+AGPL-3.0-or-later. Like any AI, StudyForge can make mistakes: your textbook and teacher stay the final word.
